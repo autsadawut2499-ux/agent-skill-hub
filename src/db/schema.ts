@@ -1,0 +1,129 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+
+export const skillStatus = pgEnum("skill_status", ["draft", "published"]);
+export const runMode = pgEnum("run_mode", ["live", "simulated"]);
+export const runSource = pgEnum("run_source", ["web", "agent_api"]);
+
+export type JsonSchema = Record<string, unknown>;
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: varchar("email", { length: 320 }).notNull(),
+    passwordHash: text("password_hash").notNull(),
+    displayName: varchar("display_name", { length: 120 }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("users_email_lower_idx").on(sql`lower(${t.email})`)],
+);
+
+export const organizations = pgTable(
+  "organizations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 160 }).notNull(),
+    slug: varchar("slug", { length: 80 }).notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("organizations_slug_idx").on(t.slug), index("organizations_owner_idx").on(t.ownerId)],
+);
+
+export const skills = pgTable(
+  "skills",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    slug: varchar("slug", { length: 80 }).notNull(),
+    name: varchar("name", { length: 160 }).notNull(),
+    description: text("description").notNull().default(""),
+    status: skillStatus("status").notNull().default("draft"),
+    prompt: text("prompt").notNull(),
+    provider: varchar("provider", { length: 60 }).notNull(),
+    providerBaseUrl: text("provider_base_url"),
+    model: varchar("model", { length: 160 }).notNull(),
+    inputSchema: jsonb("input_schema").$type<JsonSchema>().notNull(),
+    outputSchema: jsonb("output_schema").$type<JsonSchema>().notNull(),
+    endpointPath: varchar("endpoint_path", { length: 200 }).notNull(),
+
+    // Creator's AI model key: AES-GCM ciphertext (AI_KEY_ENCRYPTION_SECRET) + masked hint only.
+    aiApiKeyCiphertext: text("ai_api_key_ciphertext"),
+    aiApiKeyHint: varchar("ai_api_key_hint", { length: 8 }),
+
+    // External agent access key: one-way hash only, never the AI key.
+    agentApiKeyHash: text("agent_api_key_hash"),
+    agentApiKeyIssuedAt: timestamp("agent_api_key_issued_at", { withTimezone: true }),
+
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("skills_slug_idx").on(t.slug),
+    uniqueIndex("skills_agent_api_key_hash_idx").on(t.agentApiKeyHash),
+    index("skills_status_idx").on(t.status),
+    index("skills_organization_idx").on(t.organizationId),
+    check("skills_slug_format", sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+    check(
+      "skills_ai_key_pair",
+      sql`(${t.aiApiKeyCiphertext} is null) = (${t.aiApiKeyHint} is null)`,
+    ),
+    check(
+      "skills_published_at",
+      sql`${t.status} <> 'published' or ${t.publishedAt} is not null`,
+    ),
+  ],
+);
+
+export const skillRuns = pgTable(
+  "skill_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    source: runSource("source").notNull(),
+    mode: runMode("mode").notNull(),
+    input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+    summary: text("summary").notNull(),
+    output: jsonb("output").$type<Record<string, unknown>>().notNull(),
+    error: text("error"),
+    durationMs: integer("duration_ms"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("skill_runs_skill_created_idx").on(t.skillId, t.createdAt)],
+);
+
+export type User = typeof users.$inferSelect;
+export type Organization = typeof organizations.$inferSelect;
+export type Skill = typeof skills.$inferSelect;
+export type NewSkill = typeof skills.$inferInsert;
+export type SkillRun = typeof skillRuns.$inferSelect;
