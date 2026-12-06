@@ -13,6 +13,7 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:smoke": "tsx scripts/db-smoke.ts",
+    "db:seed": "tsx scripts/db-seed.ts",
     "test": "tsx --conditions=react-server --test tests/*.test.ts"
   },
   "dependencies": {

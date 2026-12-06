@@ -8,7 +8,7 @@ import * as schema from "../src/db/schema";
 config({ path: [".env.local", ".env"] });
 
 async function main() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL });
   const db = drizzle({ client: pool, schema });
   const tag = Date.now().toString(36);
   await db.transaction(async (tx) => {
