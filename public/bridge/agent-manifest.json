@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "skill_hub"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

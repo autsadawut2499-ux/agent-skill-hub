@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
 import { SerwistProvider } from "@serwist/turbopack/react";
 import "./globals.css";
 
@@ -39,6 +40,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <SerwistProvider swUrl="/serwist/sw.js" disable={process.env.NODE_ENV === "development"}>
+          <nav className="border-b border-zinc-200 dark:border-zinc-800">
+            <div className="mx-auto flex max-w-5xl items-center gap-5 px-6 py-3 text-sm">
+              <Link href="/" className="font-semibold">Agent Skill Hub</Link>
+              <Link href="/agent">คุยกับเอเจนต์</Link>
+              <Link href="/settings">ตั้งค่า LLM / คีย์</Link>
+              <a href="/agent-manifest.json" className="ml-auto text-zinc-500">agent-manifest.json</a>
+            </div>
+          </nav>
           {children}
         </SerwistProvider>
       </body>

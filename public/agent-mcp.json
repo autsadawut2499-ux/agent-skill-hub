@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "skill_hub",
+  "front_man": "skill_hub_assistant",
+  "available": false,
+  "reason": "Skills are invoked through the HTTP API at /api/v1/skills/{slug}/invoke; no MCP facade yet."
+}

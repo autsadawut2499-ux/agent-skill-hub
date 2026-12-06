@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored Open Agentic Web runtime and tools (Apache-2.0).
+    "public/runtime/**",
+    "tools/agentify/**",
+    "public/sw.js",
   ]),
 ]);
 

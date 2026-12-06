@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "skill_hub",
+      "front_man": "skill_hub_assistant",
+      "aliases": [
+        "skill_hub",
+        "skill_hub_assistant"
+      ],
+      "url": "skill_hub"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

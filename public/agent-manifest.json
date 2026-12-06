@@ -1,0 +1,78 @@
+{
+  "brand": "Agent Skill Hub Assistant",
+  "networks": [
+    {
+      "name": "skill_hub",
+      "front_man": "skill_hub_assistant",
+      "hocon": "./skill_hub.network.json",
+      "description": "Ask about published agent skill cards, their input and output JSON, and how your agent connects to them.",
+      "tags": [
+        "agentified-website",
+        "agent-skills",
+        "directory"
+      ],
+      "sample_queries": [
+        "Which agent skills are published on this hub?",
+        "What JSON input does the skill with slug invoice-summary need, and what does it return?",
+        "How does my agent call a skill's endpoint, and which header must it send?",
+        "Can you run a skill for me and pay for it?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "skill_hub",
+    "front_man": "skill_hub_assistant",
+    "available": false,
+    "reason": "Skills are invoked through the HTTP API at /api/v1/skills/{slug}/invoke; no MCP facade yet."
+  },
+  "theme": {
+    "primary": "#18181b"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "skill_hub",
+        "front_man": "skill_hub_assistant",
+        "aliases": [
+          "skill_hub",
+          "skill_hub_assistant"
+        ],
+        "url": "skill_hub"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "list_skills",
+      "get_skill_spec"
+    ]
+  }
+}

@@ -24,3 +24,30 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Browser agent runtime (public/runtime) */
+#agent-app {
+  --ns-font: var(--font-geist-sans), system-ui, sans-serif;
+  --ns-bg: #ffffff;
+  --ns-fg: #18181b;
+  --ns-primary: #18181b;
+  --ns-accent: #18181b;
+  --ns-border: #d4d4d8;
+  --ns-panelbg: #ffffff;
+  --ns-msgbg: #f4f4f5;
+  --ns-muted: #52525b;
+}
+#agent-app .assistant-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 16px;
+  margin-top: 16px;
+}
+@media (max-width: 768px) {
+  #agent-app .assistant-panels { grid-template-columns: minmax(0, 1fr); }
+}
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 640px; }
+#agent-app .ns-chat { background: var(--ns-bg); }
+#agent-app input[type="checkbox"],
+#agent-app input[type="radio"] { width: auto; }
+#agent-app button { margin: 0; }
