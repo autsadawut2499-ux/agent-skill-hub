@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Dictionary } from "@/i18n";
 
 type BootResult = { engine: { mockLLM?: boolean; byokKey?: string } };
 type RuntimeModule = {
   boot: (root: Element, opts: { originUrl: string; sandboxWorkerUrl: string }) => Promise<BootResult>;
 };
 
-export function AgentMount() {
+export function AgentMount({ t }: { t: Dictionary["agent"] }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
-  const [status, setStatus] = useState("กำลังเชื่อมต่อผู้ช่วย…");
+  const [status, setStatus] = useState(t.connecting);
 
   useEffect(() => {
     if (started.current || !rootRef.current) return;
@@ -26,15 +27,15 @@ export function AgentMount() {
         });
         const needsKey = !engine.mockLLM && (!engine.byokKey || engine.byokKey === "demo");
         setStatus(
-          needsKey
-            ? "ผู้ช่วยต้องใช้คีย์ผู้ให้บริการ AI ของคุณ ตั้งค่าได้ที่หน้า “ตั้งค่า LLM” หรือ ⚙ AI model settings ด้านล่าง"
-            : "ผู้ช่วยพร้อมใช้งาน",
+          needsKey ? t.needsKey : t.ready,
         );
       } catch (error) {
         console.error("Assistant startup failed", error);
-        setStatus("โหลดผู้ช่วยไม่สำเร็จ หน้าอื่นของเว็บยังใช้งานได้ตามปกติ");
+        setStatus(t.failed);
       }
     })();
+    // The runtime boots once per mount; locale changes remount the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

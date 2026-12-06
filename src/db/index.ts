@@ -9,8 +9,13 @@ import * as schema from "./schema";
 // Neon HTTP (production) and node-postgres (local) share this query API.
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
+// Without DATABASE_URL the app runs in demo mode on seeded data (see lib/skills/store.ts).
+export function isDbConfigured(): boolean {
+  return Boolean(process.env.DATABASE_URL?.trim());
+}
+
 function createDb(): Db {
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL?.trim();
   if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.local and add your Neon connection string.");
   if (new URL(url).hostname.endsWith(".neon.tech")) {
     return drizzleNeon({ client: neon(url), schema });

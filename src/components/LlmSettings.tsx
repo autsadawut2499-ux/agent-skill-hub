@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { Dictionary } from "@/i18n";
 
 type ByokProfile = { id: string; name?: string; router?: string; model?: string; key?: string; updatedAt?: string };
 type ByokStore = { selectedId: string; profiles: ByokProfile[] };
@@ -19,11 +20,11 @@ const PRESETS = [
   { label: "OpenAI", router: "https://api.openai.com/v1", model: "" },
 ];
 
-function maskKey(key?: string) {
-  return key ? `••••${key.slice(-4)}` : "ไม่มีคีย์";
+function maskKey(key: string | undefined, none: string) {
+  return key ? `••••${key.slice(-4)}` : none;
 }
 
-export function LlmSettings() {
+export function LlmSettings({ t }: { t: Dictionary["settings"] }) {
   const [byok, setByok] = useState<ByokModule | null>(null);
   const [store, setStore] = useState<ByokStore>({ selectedId: "", profiles: [] });
   const [router, setRouter] = useState(PRESETS[0].router);
@@ -52,14 +53,14 @@ export function LlmSettings() {
     });
     byok.saveTabByokSetup(null);
     setKey("");
-    setMessage(profile ? "บันทึกแล้ว ใช้กับหน้าคุยกับเอเจนต์ได้ทันที" : "บันทึกไม่สำเร็จ ตรวจ URL และโมเดลอีกครั้ง");
+    setMessage(profile ? t.saved : t.saveFailed);
     refresh();
   }
 
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={save} className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-        <h2 className="text-lg font-semibold">เพิ่มการตั้งค่า LLM (BYOK)</h2>
+        <h2 className="text-lg font-semibold">{t.addTitle}</h2>
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((p) => (
             <button
@@ -76,36 +77,36 @@ export function LlmSettings() {
           ))}
         </div>
         <label className="flex flex-col gap-1 text-sm">
-          Router base URL (OpenAI-compatible)
+          {t.router}
           <input value={router} onChange={(e) => setRouter(e.target.value)} required type="url" className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          โมเดล
+          {t.model}
           <input value={model} onChange={(e) => setModel(e.target.value)} className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          API key
+          {t.apiKey}
           <input value={key} onChange={(e) => setKey(e.target.value)} type="password" autoComplete="off" className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
         </label>
         <button type="submit" disabled={!byok} className="self-start rounded-md bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">
-          บันทึกและใช้งาน
+          {t.save}
         </button>
         {message && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{message}</p>}
       </form>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">การตั้งค่าที่บันทึกไว้ในเบราว์เซอร์นี้</h2>
-        {store.profiles.length === 0 && <p className="text-sm text-zinc-500">ยังไม่มี</p>}
+        <h2 className="text-lg font-semibold">{t.savedTitle}</h2>
+        {store.profiles.length === 0 && <p className="text-sm text-zinc-500">{t.none}</p>}
         <ul className="flex flex-col gap-2">
           {store.profiles.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
               <span>
-                <strong>{p.name}</strong> · {p.router} · {p.model || "โมเดลเริ่มต้น"} · {maskKey(p.key)}
-                {store.selectedId === p.id && <span className="ml-2 rounded bg-zinc-900 px-2 py-0.5 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900">ใช้งานอยู่</span>}
+                <strong>{p.name}</strong> · {p.router} · {p.model || t.defaultModel} · {maskKey(p.key, t.noKey)}
+                {store.selectedId === p.id && <span className="ml-2 rounded bg-zinc-900 px-2 py-0.5 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900">{t.active}</span>}
               </span>
               <span className="flex gap-2">
-                <button type="button" onClick={() => byok && setStore(byok.selectByokProfile(p.id))} className="underline">เลือก</button>
-                <button type="button" onClick={() => byok && setStore(byok.deleteByokProfile(p.id))} className="text-red-600 underline">ลบ</button>
+                <button type="button" onClick={() => byok && setStore(byok.selectByokProfile(p.id))} className="underline">{t.select}</button>
+                <button type="button" onClick={() => byok && setStore(byok.deleteByokProfile(p.id))} className="text-red-600 underline">{t.remove}</button>
               </span>
             </li>
           ))}
