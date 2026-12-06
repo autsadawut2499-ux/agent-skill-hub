@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import type { Dictionary, Locale } from "@/i18n";
-import type { RunEvent, RunMode } from "@/lib/runs/execute";
+import type { RunMode } from "@/lib/runs/execute";
+import { readRunEvents } from "@/lib/runs/stream-client";
 
 type Field = {
   name: string;
@@ -110,23 +111,12 @@ export function RunPanel({ slug, inputSchema, lang, t }: Props) {
         setFinal({ mode: "simulated", error: body.error ?? `HTTP ${response.status}`, issues: body.issues });
         return;
       }
-      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-      let buffer = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += value;
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const ev = JSON.parse(line) as RunEvent;
-          if (ev.type === "start") setFinal({ mode: ev.mode });
-          else if (ev.type === "delta") setStream((s) => s + ev.text);
-          else if (ev.type === "result") setFinal({ mode: ev.mode, summary: ev.summary, data: ev.data, durationMs: ev.durationMs });
-          else setFinal({ mode: ev.mode, error: ev.message, durationMs: ev.durationMs });
-        }
-      }
+      await readRunEvents(response, (ev) => {
+        if (ev.type === "start") setFinal({ mode: ev.mode });
+        else if (ev.type === "delta") setStream((s) => s + ev.text);
+        else if (ev.type === "result") setFinal({ mode: ev.mode, summary: ev.summary, data: ev.data, durationMs: ev.durationMs });
+        else setFinal({ mode: ev.mode, error: ev.message, durationMs: ev.durationMs });
+      });
     } catch (error) {
       if ((error as Error).name !== "AbortError") setFinal({ mode: "simulated", error: (error as Error).message });
     } finally {

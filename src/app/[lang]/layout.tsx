@@ -53,7 +53,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
               <NavLinks items={nav} />
               <div className="ml-auto flex items-center gap-3">
                 <LocaleSwitcher current={lang} label={t.nav.language} />
-                <Link href={`${localePath(lang)}#skills`} className="btn-primary">
+                <Link href={localePath(lang, "/create")} className="btn-primary">
                   <span aria-hidden="true">+</span> {t.nav.create}
                 </Link>
               </div>

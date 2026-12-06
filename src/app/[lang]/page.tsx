@@ -84,7 +84,7 @@ export default async function Home({ params, searchParams }: PageProps<"/[lang]"
   const { lang: raw } = await params;
   const lang = isLocale(raw) ? raw : defaultLocale;
   const t = getDictionary(lang).home;
-  const featureLinks = { create: "#skills", network: "/agent-manifest.json", runtime: localePath(lang, "/agent") };
+  const featureLinks = { create: localePath(lang, "/create"), network: "/agent-manifest.json", runtime: localePath(lang, "/agent") };
   return (
     <main className="flex w-full flex-1 flex-col gap-20 px-6 py-16 sm:px-12">
       <section className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">

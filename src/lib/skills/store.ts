@@ -40,7 +40,7 @@ function withSystemAiCard(card: SkillCard): SkillCard {
   return card.liveReady || !sys ? card : { ...card, liveReady: true, model: sys.model };
 }
 
-function withSystemAiRunnable(runnable: RunnableSkill | null): RunnableSkill | null {
+export function withSystemAiRunnable(runnable: RunnableSkill | null): RunnableSkill | null {
   const sys = systemAiConfig();
   if (!runnable || runnable.aiKey || !sys) return runnable;
   return {

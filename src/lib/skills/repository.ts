@@ -1,13 +1,14 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { createHash, randomUUID } from "node:crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { agentKeyStatus, aiKeyStatus, publicSkillColumns } from "@/db/public";
 import { decryptAiKey, encryptAiKey } from "@/lib/crypto/ai-key";
 import { generateAgentKey, hashAgentKey } from "@/lib/crypto/agent-key";
-import { endpointPathFor, type SkillUpdate, type SkillWrite } from "./validation";
+import { endpointPathFor, slugify, type SkillUpdate, type SkillWrite } from "./validation";
 
-const { skills, skillRuns } = schema;
+const { skills, skillRuns, users, organizations } = schema;
+const DEMO_CREATOR_EMAIL = "demo@skillhub.local";
 type SkillRow = typeof skills.$inferSelect;
 
 const aiKeyContext = (skillId: string) => `skill:${skillId}`;
@@ -106,4 +107,20 @@ export function readCreatorAiKey(row: Pick<SkillRow, "id" | "aiApiKeyCiphertext"
 export async function recordRun(run: typeof skillRuns.$inferInsert) {
   const [row] = await getDb().insert(skillRuns).values(run).returning();
   return row;
+}
+
+export async function skillSlugExists(slug: string): Promise<boolean> {
+  const [row] = await getDb().select({ id: skills.id }).from(skills).where(eq(skills.slug, slug)).limit(1);
+  return Boolean(row);
+}
+
+// The demo has no sign-in: every creator saves as the shared demo user, under the organization they name.
+export async function ensureCreatorOrganization(name: string) {
+  const db = getDb();
+  await db.insert(users).values({ email: DEMO_CREATOR_EMAIL, passwordHash: "!", displayName: "Skill Hub Demo" }).onConflictDoNothing();
+  const [user] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${DEMO_CREATOR_EMAIL}`);
+  const slug = slugify(name) || `org-${createHash("sha256").update(name).digest("hex").slice(0, 12)}`;
+  await db.insert(organizations).values({ ownerId: user.id, name, slug }).onConflictDoNothing();
+  const [org] = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, slug));
+  return { userId: user.id, organizationId: org.id };
 }
