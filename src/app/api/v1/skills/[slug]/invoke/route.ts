@@ -27,7 +27,8 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/v1/skil
 
   const { source, runnable } = await getRunnableSkill(slug);
   if (!runnable) return Response.json({ error: "not_found" }, { status: 404 });
-  if (!(await verifyConnection(runnable, key))) return Response.json({ error: "invalid_key" }, { status: 401 });
+  const connection = await verifyConnection(runnable, key);
+  if (!connection.ok) return Response.json({ error: "invalid_key" }, { status: 401 });
   const check = validateAgainstSchema(runnable.card.inputSchema, input);
   if (!check.ok) return Response.json({ error: "invalid_input", issues: check.issues }, { status: 422 });
 
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/v1/skil
   if (runnable.skillId) {
     await saveRun({
       skillId: runnable.skillId,
+      connectionId: connection.connectionId,
       source: "agent_api",
       mode: last.mode,
       input: input as Record<string, unknown>,

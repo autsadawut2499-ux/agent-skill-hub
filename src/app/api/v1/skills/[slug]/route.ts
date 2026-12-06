@@ -17,7 +17,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/skills/[s
     method: "POST",
     endpoint: new URL(skill.endpointPath, origin).href,
     headers: { Authorization: "Bearer <connection key>", "Content-Type": "application/json" },
-    connect: { method: "POST", url: new URL(`/api/skills/${skill.slug}/connect`, origin).href, body: "{ action: 'request' }", note: "Returns a connection key once; only its hash is stored." },
+    connect: { method: "POST", url: new URL(`/api/skills/${skill.slug}/connect`, origin).href, body: "{ action: 'request', name?: string }", note: "Each caller gets its own connection key, returned once; only its hash is stored. A card accepts any number of connections." },
     workflowSteps: skill.workflowSteps,
     platform: { notesBy: skill.platformNotes.mode === "live" ? "validator_ai" : "simulated", ...skill.platformNotes.en },
     inputSchema: skill.inputSchema,

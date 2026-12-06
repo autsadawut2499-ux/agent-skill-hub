@@ -19,6 +19,18 @@ export function verifyAgentKey(key: string, storedHash: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+// Creator keys identify a creator without sign-in: ashc_<userId>.<256-bit secret>, stored only as a hash.
+const CREATOR_KEY = /^ashc_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[A-Za-z0-9_-]{43}$/;
+
+export function generateCreatorKey(userId: string) {
+  const key = `ashc_${userId}.${randomBytes(32).toString("base64url")}`;
+  return { key, hash: hashAgentKey(key) };
+}
+
+export function parseCreatorKey(key: string | null | undefined): string | null {
+  return key?.match(CREATOR_KEY)?.[1] ?? null;
+}
+
 export function readBearerToken(header: string | null): string | null {
   const match = header?.match(/^Bearer\s+(\S+)$/i);
   return match?.[1]?.startsWith(PREFIX) ? match[1] : null;

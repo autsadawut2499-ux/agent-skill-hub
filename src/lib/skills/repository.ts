@@ -5,11 +5,10 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { agentKeyStatus, aiKeyStatus, publicSkillColumns } from "@/db/public";
 import { decryptAiKey, encryptAiKey } from "@/lib/crypto/ai-key";
-import { generateAgentKey, hashAgentKey } from "@/lib/crypto/agent-key";
+import { generateAgentKey, generateCreatorKey, hashAgentKey, parseCreatorKey, verifyAgentKey } from "@/lib/crypto/agent-key";
 import { endpointPathFor, slugify, type SkillUpdate, type SkillWrite } from "./validation";
 
 const { skills, skillRuns, skillConnections, users, organizations } = schema;
-const DEMO_CREATOR_EMAIL = "demo@skillhub.local";
 type SkillRow = typeof skills.$inferSelect;
 
 const aiKeyContext = (skillId: string) => `skill:${skillId}`;
@@ -116,27 +115,67 @@ export async function skillSlugExists(slug: string): Promise<boolean> {
   return Boolean(row);
 }
 
-// The demo has no sign-in: every creator saves as the shared demo user, under the organization they name.
-export async function ensureCreatorOrganization(name: string) {
+// No sign-in: each creator browser holds its own ashc_ key; users.password_hash keeps only its SHA-256 hash.
+export async function findCreator(creatorKey: string | null | undefined): Promise<string | null> {
+  const userId = parseCreatorKey(creatorKey);
+  if (!userId || !creatorKey) return null;
+  const [user] = await getDb().select({ id: users.id, hash: users.passwordHash }).from(users).where(eq(users.id, userId)).limit(1);
+  return user && verifyAgentKey(creatorKey, user.hash) ? user.id : null;
+}
+
+// Returns the creator for this key, or registers a new one and returns its key once.
+export async function resolveCreator(creatorKey: string | null | undefined) {
+  const existing = await findCreator(creatorKey);
+  if (existing) return { userId: existing, newKey: null };
+  const id = randomUUID();
+  const { key, hash } = generateCreatorKey(id);
+  await getDb().insert(users).values({ id, email: `creator-${id}@creators.skillhub.local`, passwordHash: hash, displayName: "Creator" });
+  return { userId: id, newKey: key };
+}
+
+// Organizations belong to one creator; a name already used by someone else gets a creator-specific slug.
+export async function ensureCreatorOrganization(name: string, userId: string) {
   const db = getDb();
-  await db.insert(users).values({ email: DEMO_CREATOR_EMAIL, passwordHash: "!", displayName: "Skill Hub Demo" }).onConflictDoNothing();
-  const [user] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${DEMO_CREATOR_EMAIL}`);
-  const slug = slugify(name) || `org-${createHash("sha256").update(name).digest("hex").slice(0, 12)}`;
-  await db.insert(organizations).values({ ownerId: user.id, name, slug }).onConflictDoNothing();
-  const [org] = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, slug));
-  return { userId: user.id, organizationId: org.id };
+  const base = (slugify(name) || `org-${createHash("sha256").update(name).digest("hex").slice(0, 12)}`).slice(0, 71);
+  for (const slug of [base, `${base}-${userId.slice(0, 8)}`]) {
+    const [org] = await db.select({ id: organizations.id, ownerId: organizations.ownerId }).from(organizations).where(eq(organizations.slug, slug)).limit(1);
+    if (org?.ownerId === userId) return { userId, organizationId: org.id };
+    if (org) continue;
+    const [created] = await db.insert(organizations).values({ ownerId: userId, name, slug }).returning({ id: organizations.id });
+    return { userId, organizationId: created.id };
+  }
+  throw new Error("organization_slug_unavailable");
+}
+
+// A creator's own cards with how many connections and runs each has received.
+export async function listCreatorSkills(userId: string) {
+  return getDb()
+    .select({
+      slug: skills.slug,
+      name: skills.name,
+      organization: organizations.name,
+      status: skills.status,
+      publishedAt: skills.publishedAt,
+      connections: sql<number>`(select count(*)::int from ${skillConnections} where ${skillConnections.skillId} = ${skills.id})`,
+      runs: sql<number>`(select count(*)::int from ${skillRuns} where ${skillRuns.skillId} = ${skills.id})`,
+      lastConnectedAt: sql<string | null>`(select max(coalesce(${skillConnections.lastUsedAt}, ${skillConnections.createdAt})) from ${skillConnections} where ${skillConnections.skillId} = ${skills.id})`,
+    })
+    .from(skills)
+    .innerJoin(organizations, eq(organizations.id, skills.organizationId))
+    .where(eq(skills.ownerId, userId))
+    .orderBy(desc(skills.createdAt));
 }
 
 // Issues a customer connection key for a skill; only its hash and last 4 characters are stored.
-export async function createConnection(skillId: string) {
+export async function createConnection(skillId: string, clientName?: string) {
   const { key, hash } = generateAgentKey();
   const keyHint = key.slice(-4);
-  await getDb().insert(skillConnections).values({ skillId, keyHash: hash, keyHint });
+  await getDb().insert(skillConnections).values({ skillId, keyHash: hash, keyHint, clientName: clientName ?? null });
   return { key, keyHint };
 }
 
-// True when the key belongs to this skill: a customer connection key or the creator-issued agent key.
-export async function connectionMatches(skillId: string, key: string): Promise<boolean> {
+// Matches a customer connection key (returns its id) or the creator-issued agent key (connectionId null).
+export async function connectionMatches(skillId: string, key: string): Promise<{ ok: boolean; connectionId: string | null }> {
   const db = getDb();
   const hash = hashAgentKey(key);
   const [conn] = await db
@@ -144,7 +183,7 @@ export async function connectionMatches(skillId: string, key: string): Promise<b
     .set({ lastUsedAt: new Date() })
     .where(and(eq(skillConnections.skillId, skillId), eq(skillConnections.keyHash, hash)))
     .returning({ id: skillConnections.id });
-  if (conn) return true;
+  if (conn) return { ok: true, connectionId: conn.id };
   const [skill] = await db.select({ id: skills.id }).from(skills).where(and(eq(skills.id, skillId), eq(skills.agentApiKeyHash, hash))).limit(1);
-  return Boolean(skill);
+  return { ok: Boolean(skill), connectionId: null };
 }

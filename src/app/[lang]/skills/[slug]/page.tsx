@@ -50,7 +50,7 @@ function capabilitySpec(skill: SkillCard, origin: string) {
     model: skill.model,
     runMode: skill.liveReady ? "live" : "simulated",
     invoke: { method: "POST", url: new URL(skill.endpointPath, origin).href, auth: "Authorization: Bearer <connection key>" },
-    connect: { method: "POST", url: new URL(`/api/skills/${skill.slug}/connect`, origin).href, body: { action: "request" } },
+    connect: { method: "POST", url: new URL(`/api/skills/${skill.slug}/connect`, origin).href, body: { action: "request", name: "<optional agent/app name>" } },
     inputSchema: skill.inputSchema,
     output: { contract: "{ mode, summary, data }", dataSchema: skill.outputSchema },
   };

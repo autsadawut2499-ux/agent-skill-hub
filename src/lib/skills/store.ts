@@ -131,11 +131,11 @@ export async function saveRun(run: Parameters<typeof recordRun>[0]): Promise<voi
 // Demo-mode connection keys (no database): hashes kept in this server process only.
 const demoConnections = new Map<string, string>();
 
-export async function requestConnection(slug: string): Promise<{ source: DataSource; key: string; keyHint: string; persisted: boolean } | null> {
+export async function requestConnection(slug: string, clientName?: string): Promise<{ source: DataSource; key: string; keyHint: string; persisted: boolean } | null> {
   const { source, runnable } = await getRunnableSkill(slug);
   if (!runnable) return null;
   if (runnable.skillId) {
-    const { key, keyHint } = await createConnection(runnable.skillId);
+    const { key, keyHint } = await createConnection(runnable.skillId, clientName);
     return { source, key, keyHint, persisted: true };
   }
   const { key, hash } = generateAgentKey();
@@ -144,13 +144,16 @@ export async function requestConnection(slug: string): Promise<{ source: DataSou
   return { source, key, keyHint: key.slice(-4), persisted: false };
 }
 
-export async function verifyConnection(runnable: RunnableSkill, key: string | null): Promise<boolean> {
-  if (!key) return false;
-  if (!runnable.skillId) return demoConnections.get(hashAgentKey(key)) === runnable.card.slug;
+export type ConnectionCheck = { ok: boolean; connectionId: string | null };
+
+export async function verifyConnection(runnable: RunnableSkill, key: string | null): Promise<ConnectionCheck> {
+  const denied = { ok: false, connectionId: null };
+  if (!key) return denied;
+  if (!runnable.skillId) return { ok: demoConnections.get(hashAgentKey(key)) === runnable.card.slug, connectionId: null };
   try {
     return await connectionMatches(runnable.skillId, key);
   } catch (error) {
     console.error("Connection check failed", error);
-    return false;
+    return denied;
   }
 }

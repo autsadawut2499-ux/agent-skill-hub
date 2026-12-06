@@ -4,7 +4,7 @@ import { allowRun } from "@/lib/runs/rate-limit";
 import { getRunnableSkill, requestConnection, verifyConnection } from "@/lib/skills/store";
 
 const bodySchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("request") }),
+  z.object({ action: z.literal("request"), name: z.string().trim().min(1).max(120).optional() }),
   z.object({ action: z.literal("verify"), key: z.string().trim().min(8).max(200) }),
 ]);
 
@@ -16,13 +16,13 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/skills/
   try {
     body = bodySchema.parse(await request.json());
   } catch {
-    return Response.json({ error: "invalid_body", expected: "{ action: 'request' } | { action: 'verify', key }" }, { status: 400 });
+    return Response.json({ error: "invalid_body", expected: "{ action: 'request', name? } | { action: 'verify', key }" }, { status: 400 });
   }
   if (!allowRun(`${client}:connect:${body.action}`, body.action === "request" ? 5 : 20)) return Response.json({ error: "rate_limited" }, { status: 429 });
 
   if (body.action === "request") {
     try {
-      const issued = await requestConnection(slug);
+      const issued = await requestConnection(slug, body.name);
       if (!issued) return Response.json({ error: "not_found" }, { status: 404 });
       return Response.json(issued, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
@@ -32,6 +32,6 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/skills/
   }
   const { runnable } = await getRunnableSkill(slug);
   if (!runnable) return Response.json({ error: "not_found" }, { status: 404 });
-  const ok = await verifyConnection(runnable, body.key);
+  const { ok } = await verifyConnection(runnable, body.key);
   return Response.json({ ok }, { status: ok ? 200 : 401 });
 }

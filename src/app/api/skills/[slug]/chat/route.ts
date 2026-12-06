@@ -32,7 +32,8 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/skills/
   }
   const { source, runnable } = await getRunnableSkill(slug);
   if (!runnable) return Response.json({ error: "not_found" }, { status: 404 });
-  if (!(await verifyConnection(runnable, readBearerToken(request.headers.get("authorization"))))) {
+  const connection = await verifyConnection(runnable, readBearerToken(request.headers.get("authorization")));
+  if (!connection.ok) {
     return Response.json({ error: "connection_required" }, { status: 401 });
   }
 
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/skills/
       if (runnable.skillId && last && (last.type === "result" || last.type === "error")) {
         await saveRun({
           skillId: runnable.skillId,
+          connectionId: connection.connectionId,
           source: "web",
           mode: last.mode,
           input: { chat: body.messages.at(-1)!.content },

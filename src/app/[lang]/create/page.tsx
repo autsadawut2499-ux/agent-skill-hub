@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CreateSkillForm } from "@/components/CreateSkillForm";
+import { MyCards } from "@/components/MyCards";
 import { defaultLocale, getDictionary, isLocale, type Locale } from "@/i18n";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/create">): Promise<Metadata> {
@@ -17,6 +18,7 @@ export default async function CreatePage({ params }: PageProps<"/[lang]/create">
         <p className="text-zinc-400">{t.create.intro}</p>
       </header>
       <CreateSkillForm lang={lang} t={t.create} run={t.run} code={t.code} detail={t.detail} />
+      <MyCards lang={lang} t={t.mine} />
     </main>
   );
 }

@@ -129,6 +129,12 @@ const en: Dictionary = {
     ready: "The assistant is ready.",
     failed: "The assistant could not load. The rest of the site still works.",
   },
+  mine: {
+    title: "Your cards",
+    note: "Saved under your creator key in this browser. Each caller gets its own connection key.",
+    connections: "connections",
+    runs: "runs",
+  },
   create: {
     title: "Create an AI agent capability",
     intro: "Fill in the 7 steps in order, test against a real AI, pass the check, then confirm to publish a card external agents can call.",

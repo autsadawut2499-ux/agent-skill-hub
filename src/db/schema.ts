@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  type AnyPgColumn,
   text,
   timestamp,
   uniqueIndex,
@@ -116,6 +117,8 @@ export const skillRuns = pgTable(
     skillId: uuid("skill_id")
       .notNull()
       .references(() => skills.id, { onDelete: "cascade" }),
+    // Which customer/agent connection made the run (null for creator tests and demo runs).
+    connectionId: uuid("connection_id").references((): AnyPgColumn => skillConnections.id, { onDelete: "set null" }),
     source: runSource("source").notNull(),
     mode: runMode("mode").notNull(),
     input: jsonb("input").$type<Record<string, unknown>>().notNull(),
@@ -125,7 +128,7 @@ export const skillRuns = pgTable(
     durationMs: integer("duration_ms"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("skill_runs_skill_created_idx").on(t.skillId, t.createdAt)],
+  (t) => [index("skill_runs_skill_created_idx").on(t.skillId, t.createdAt), index("skill_runs_connection_idx").on(t.connectionId)],
 );
 
 // Customer connection keys for a published skill: one-way hash plus a short hint, never the plaintext.
@@ -138,6 +141,7 @@ export const skillConnections = pgTable(
       .references(() => skills.id, { onDelete: "cascade" }),
     keyHash: text("key_hash").notNull(),
     keyHint: varchar("key_hint", { length: 8 }).notNull(),
+    clientName: varchar("client_name", { length: 120 }),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

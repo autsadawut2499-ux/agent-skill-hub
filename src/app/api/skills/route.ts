@@ -4,12 +4,13 @@ import { isDbConfigured } from "@/db";
 import { reviewSkill } from "@/lib/review";
 import { allowRun } from "@/lib/runs/rate-limit";
 import { CREATOR_PROVIDERS } from "@/lib/skills/creator";
-import { createSkill, ensureCreatorOrganization, skillSlugExists } from "@/lib/skills/repository";
+import { createSkill, ensureCreatorOrganization, resolveCreator, skillSlugExists } from "@/lib/skills/repository";
 
 const providerIds = new Set<string>(CREATOR_PROVIDERS.map((p) => p.id));
 const orgSchema = z.object({ organization: z.string().trim().min(2).max(160) });
 
 // Confirm step of the creator flow: validate and review again server-side, then publish.
+// Cards are owned by the creator identified by X-Creator-Key (a new key is issued once if missing).
 // Without a database nothing is saved and the response says so (demo mode).
 export async function POST(request: NextRequest) {
   const client = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -32,10 +33,14 @@ export async function POST(request: NextRequest) {
 
   try {
     if (await skillSlugExists(review.draft.slug)) return Response.json({ ok: false, error: "slug_taken" }, { status: 409 });
-    const owner = await ensureCreatorOrganization(org.data.organization);
+    const creator = await resolveCreator(request.headers.get("x-creator-key"));
+    const owner = await ensureCreatorOrganization(org.data.organization, creator.userId);
     const aiApiKey = typeof body.aiApiKey === "string" && body.aiApiKey.trim() ? body.aiApiKey.trim() : undefined;
     const skill = await createSkill(owner, { ...review.draft, aiApiKey }, review.platformNotes);
-    return Response.json({ ok: true, saved: true, source: "database", slug: skill.slug, hasAiKey: skill.hasAiKey, review });
+    return Response.json(
+      { ok: true, saved: true, source: "database", slug: skill.slug, hasAiKey: skill.hasAiKey, creatorKey: creator.newKey ?? undefined, review },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     console.error("Could not save skill", error);
     return Response.json({ ok: false, error: "save_failed" }, { status: 503 });

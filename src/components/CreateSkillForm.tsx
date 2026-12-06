@@ -9,6 +9,7 @@ import { readRunEvents } from "@/lib/runs/stream-client";
 import type { ReviewResult } from "@/lib/review/types";
 import { CodeCard, CodeFrame } from "./CodeCard";
 import { PlatformNotesView } from "./PlatformNotes";
+import { CREATOR_CARDS_EVENT, readCreatorKey, storeCreatorKey } from "@/lib/skills/creator-key-client";
 import { buildDraft, CREATOR_PROVIDERS, draftSlug, inferSchema, parseJsonObject, type CreatorForm } from "@/lib/skills/creator";
 
 type Props = { lang: Locale; t: Dictionary["create"]; run: Dictionary["run"]; code: Dictionary["code"]; detail: Dictionary["detail"] };
@@ -125,12 +126,15 @@ export function CreateSkillForm({ lang, t, run, code, detail }: Props) {
     const draft = buildDraft(form, outputSchema);
     if (!draft) return;
     setSave({ saving: true });
+    const creatorKey = readCreatorKey();
     const response = await fetch("/api/skills", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(creatorKey ? { "X-Creator-Key": creatorKey } : {}) },
       body: JSON.stringify({ ...draft, organization: form.organization, aiApiKey: aiKey || undefined }),
     });
-    const body = (await response.json().catch(() => ({}))) as { ok?: boolean; saved?: boolean; slug?: string; error?: keyof typeof t.errors };
+    const body = (await response.json().catch(() => ({}))) as { ok?: boolean; saved?: boolean; slug?: string; creatorKey?: string; error?: keyof typeof t.errors };
+    if (body.creatorKey) storeCreatorKey(body.creatorKey);
+    if (body.saved) window.dispatchEvent(new Event(CREATOR_CARDS_EVENT));
     if (body.ok) setSave({ saving: false, saved: body.saved, demo: !body.saved, slug: body.slug });
     else setSave({ saving: false, error: t.errors[body.error ?? "other"] ?? t.errors.other });
   }
