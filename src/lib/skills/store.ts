@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getDb, isDbConfigured, schema } from "@/db";
 import { getDemoRunnable, getDemoSkill, listDemoSkills } from "@/lib/demo/skills";
+import { systemAiConfig } from "@/lib/review/system-ai";
 import { readCreatorAiKey, recordRun } from "./repository";
 import type { DataSource, RunnableSkill, SkillCard } from "./types";
 
@@ -33,6 +34,23 @@ const cardColumns = {
   liveReady: sql<boolean>`${skills.aiApiKeyCiphertext} is not null`,
 };
 
+// Cards without a creator key run live on the platform's system AI when SYSTEM_AI_API_KEY is set.
+function withSystemAiCard(card: SkillCard): SkillCard {
+  const sys = systemAiConfig();
+  return card.liveReady || !sys ? card : { ...card, liveReady: true, model: sys.model };
+}
+
+function withSystemAiRunnable(runnable: RunnableSkill | null): RunnableSkill | null {
+  const sys = systemAiConfig();
+  if (!runnable || runnable.aiKey || !sys) return runnable;
+  return {
+    ...runnable,
+    aiKey: sys.apiKey,
+    providerBaseUrl: sys.baseUrl,
+    card: { ...runnable.card, liveReady: true, model: sys.model },
+  };
+}
+
 type CardRow = Omit<SkillCard, "publishedAt"> & { publishedAt: Date | null };
 const toCard = (r: CardRow): SkillCard => ({ ...r, publishedAt: r.publishedAt?.toISOString() ?? null });
 
@@ -52,7 +70,7 @@ export async function listSkillCards(query?: string, limit = 50) {
     },
     () => listDemoSkills(q),
   );
-  return { source, skills: value };
+  return { source, skills: value.map(withSystemAiCard) };
 }
 
 export async function getSkillCard(slug: string) {
@@ -68,7 +86,7 @@ export async function getSkillCard(slug: string) {
     },
     () => getDemoSkill(slug),
   );
-  return { source, skill: value };
+  return { source, skill: value && withSystemAiCard(value) };
 }
 
 export async function getRunnableSkill(slug: string): Promise<{ source: DataSource; runnable: RunnableSkill | null }> {
@@ -93,7 +111,7 @@ export async function getRunnableSkill(slug: string): Promise<{ source: DataSour
     },
     () => getDemoRunnable(slug),
   );
-  return { source, runnable: value };
+  return { source, runnable: withSystemAiRunnable(value) };
 }
 
 export async function saveRun(run: Parameters<typeof recordRun>[0]): Promise<void> {

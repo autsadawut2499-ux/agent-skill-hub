@@ -67,3 +67,31 @@ describe("store without DATABASE_URL", () => {
     }
   });
 });
+
+describe("system AI fallback for keyless cards", () => {
+  const keys = ["DATABASE_URL", "SYSTEM_AI_API_KEY", "SYSTEM_AI_BASE_URL", "SYSTEM_AI_MODEL"] as const;
+  let saved: Record<string, string | undefined> = {};
+  beforeEach(() => {
+    saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    delete process.env.DATABASE_URL;
+    process.env.SYSTEM_AI_API_KEY = "sys-test-key";
+    process.env.SYSTEM_AI_BASE_URL = "https://example.test/v1";
+    process.env.SYSTEM_AI_MODEL = "gemini-test";
+  });
+  afterEach(() => {
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+
+  it("marks cards live on the system model and hands the system key only to the runnable", async () => {
+    const { skills } = await listSkillCards();
+    assert.ok(skills.every((s) => s.liveReady && s.model === "gemini-test"));
+    assert.ok(!JSON.stringify(skills).includes("sys-test-key"));
+    const { runnable } = await getRunnableSkill("text-summary");
+    assert.equal(runnable?.aiKey, "sys-test-key");
+    assert.equal(runnable?.providerBaseUrl, "https://example.test/v1");
+    assert.equal(runnable?.card.model, "gemini-test");
+  });
+});

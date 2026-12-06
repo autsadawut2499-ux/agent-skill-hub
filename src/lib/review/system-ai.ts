@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { fetchWithRetry } from "@/lib/runs/execute";
 import type { SkillDraft } from "@/lib/skills/validation";
 import type { ReviewFinding, ReviewVerdict } from "./types";
 
@@ -41,7 +42,7 @@ export async function reviewWithSystemAi(
   config: SystemAiConfig,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ verdict: ReviewVerdict; summary: string; findings: ReviewFinding[] }> {
-  const response = await fetchImpl(`${config.baseUrl}/chat/completions`, {
+  const response = await fetchWithRetry(fetchImpl, `${config.baseUrl}/chat/completions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(30_000),

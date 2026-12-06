@@ -30,6 +30,15 @@ export function providerBaseUrl(skill: Pick<RunnableSkill, "providerBaseUrl" | "
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Providers such as Gemini answer 429/503 when briefly overloaded; retry twice with backoff.
+export async function fetchWithRetry(fetchImpl: typeof fetch, url: string, init: RequestInit, retries = 2): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetchImpl(url, init);
+    if (attempt >= retries || (response.status !== 429 && response.status !== 503) || init.signal?.aborted) return response;
+    await sleep(800 * 2 ** attempt);
+  }
+}
+
 function inputHint(input: Record<string, unknown>): string {
   const text = Object.values(input).find((v): v is string => typeof v === "string" && v.trim().length > 0);
   return text ? text.trim().replace(/\s+/g, " ").slice(0, 60) : "";
@@ -57,7 +66,7 @@ function systemPrompt(skill: RunnableSkill, locale: Locale): string {
 async function* streamChat(skill: RunnableSkill, input: Record<string, unknown>, opts: ExecuteOptions): AsyncGenerator<string> {
   const base = providerBaseUrl(skill);
   if (!base) throw new Error(`No base URL for provider "${skill.card.provider}".`);
-  const response = await (opts.fetchImpl ?? fetch)(`${base.replace(/\/$/, "")}/chat/completions`, {
+  const response = await fetchWithRetry(opts.fetchImpl ?? fetch, `${base.replace(/\/$/, "")}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${skill.aiKey}` },
     body: JSON.stringify({
