@@ -1,41 +1,116 @@
 @import "tailwindcss";
 
+/* The site uses one dark theme; existing dark: variants apply via the .dark class on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #060c18;
+  --foreground: #e2e9f3;
+  --accent: #22d3ee;
+  --accent-2: #5eead4;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), var(--font-thai), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Navy-tinted neutrals so existing zinc utilities match the theme. */
+@theme {
+  --color-zinc-50: #f1f5fb;
+  --color-zinc-100: #e2e9f3;
+  --color-zinc-200: #c8d3e2;
+  --color-zinc-300: #a9b8cc;
+  --color-zinc-400: #8a9bb3;
+  --color-zinc-500: #6c7f99;
+  --color-zinc-600: #4d607a;
+  --color-zinc-700: #2c3d55;
+  --color-zinc-800: #1a2a40;
+  --color-zinc-900: #0f1b2d;
+  --color-zinc-950: #08111f;
 }
 
 body {
-  background: var(--background);
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, rgb(34 211 238 / 0.08), transparent 70%),
+    var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+@layer components {
+  .panel {
+    border-radius: 1rem;
+    border: 1px solid rgb(94 234 212 / 0.16);
+    background: linear-gradient(180deg, rgb(15 27 45 / 0.72), rgb(8 17 31 / 0.72));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  }
+  .card {
+    border-radius: 0.875rem;
+    border: 1px solid rgb(94 234 212 / 0.14);
+    background: rgb(15 27 45 / 0.6);
+    transition: border-color 150ms, box-shadow 150ms;
+  }
+  .card:hover {
+    border-color: rgb(94 234 212 / 0.4);
+    box-shadow: 0 0 28px -8px rgb(34 211 238 / 0.45);
+  }
+  .glow-heading {
+    background: linear-gradient(90deg, #38bdf8, #22d3ee 40%, #6ee7b7);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 18px rgb(34 211 238 / 0.35));
+  }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 0.5rem;
+    border: 1px solid rgb(165 243 252 / 0.6);
+    background: linear-gradient(180deg, #38d9f0, #1cb8d6);
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #04121c;
+    box-shadow: 0 0 20px -2px rgb(34 211 238 / 0.55);
+    transition: box-shadow 150ms, filter 150ms;
+  }
+  .btn-primary:hover { box-shadow: 0 0 28px 0 rgb(34 211 238 / 0.7); filter: brightness(1.05); }
+  .btn-primary:disabled { opacity: 0.5; box-shadow: none; }
+  .icon-tile {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.75rem;
+    border: 1px solid rgb(94 234 212 / 0.25);
+    background: rgb(20 184 166 / 0.08);
+    color: #5eead4;
+    box-shadow: 0 0 18px -6px rgb(45 212 191 / 0.6);
+  }
+  .link-accent { color: #67e8f9; }
+  .link-accent:hover { color: #a5f3fc; text-decoration: underline; }
+}
+
+:where(input, textarea, select):focus-visible {
+  outline: 2px solid rgb(34 211 238 / 0.6);
+  outline-offset: 1px;
 }
 
 /* Browser agent runtime (public/runtime) */
 #agent-app {
   --ns-font: var(--font-geist-sans), system-ui, sans-serif;
-  --ns-bg: #ffffff;
-  --ns-fg: #18181b;
-  --ns-primary: #18181b;
-  --ns-accent: #18181b;
-  --ns-border: #d4d4d8;
-  --ns-panelbg: #ffffff;
-  --ns-msgbg: #f4f4f5;
-  --ns-muted: #52525b;
+  --ns-bg: #0f1b2d;
+  --ns-fg: #e2e9f3;
+  --ns-primary: #22d3ee;
+  --ns-accent: #22d3ee;
+  --ns-border: #2c3d55;
+  --ns-panelbg: #0f1b2d;
+  --ns-msgbg: #1a2a40;
+  --ns-muted: #8a9bb3;
 }
 #agent-app .assistant-panels {
   display: grid;
@@ -51,3 +126,11 @@ body {
 #agent-app input[type="checkbox"],
 #agent-app input[type="radio"] { width: auto; }
 #agent-app button { margin: 0; }
+/* Dark surfaces for runtime widgets that hard-code a white background. */
+#agent-app .ns-anode,
+#agent-app .ns-widget,
+#agent-app .ns-tbox,
+#agent-app .ns-row pre,
+#agent-app .ns-modal-card { background: #13223a; color: var(--ns-fg); border-color: var(--ns-border); }
+#agent-app .ns-consent { background: rgb(245 158 11 / 0.1); color: var(--ns-fg); }
+#agent-app .ns-send { background: #22d3ee; color: #04121c; }

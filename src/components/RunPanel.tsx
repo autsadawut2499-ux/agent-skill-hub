@@ -138,7 +138,7 @@ export function RunPanel({ slug, inputSchema, lang, t }: Props) {
     <section className="flex flex-col gap-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
       <header className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{t.title}</h2>
-        <button type="button" onClick={switchMode} className="text-xs underline">{rawMode ? t.formView : t.rawJson}</button>
+        <button type="button" onClick={switchMode} className="link-accent text-xs">{rawMode ? t.formView : t.rawJson}</button>
       </header>
       <form onSubmit={run} className="flex flex-col gap-3">
         {rawMode ? (
@@ -152,7 +152,7 @@ export function RunPanel({ slug, inputSchema, lang, t }: Props) {
               <div key={f.name} className="flex flex-col gap-1 text-sm">
                 <label htmlFor={id} className="flex flex-wrap items-baseline gap-2">
                   <span className="font-mono">{f.name}</span>
-                  {f.required && <span className="text-xs text-red-600">{t.required}</span>}
+                  {f.required && <span className="text-xs text-red-400">{t.required}</span>}
                   {f.description && <span className="text-xs text-zinc-500">{f.description}</span>}
                 </label>
                 {f.type === "boolean" ? (
@@ -174,7 +174,7 @@ export function RunPanel({ slug, inputSchema, lang, t }: Props) {
             );
           })
         )}
-        <button type="submit" disabled={running} className="self-start rounded-md bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">
+        <button type="submit" disabled={running} className="btn-primary self-start">
           {running ? t.running : t.submit}
         </button>
       </form>

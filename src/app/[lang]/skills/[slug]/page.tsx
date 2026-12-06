@@ -32,7 +32,7 @@ async function SkillDetail({ params }: { params: PageProps<"/[lang]/skills/[slug
   if (!skill) notFound();
   return (
     <>
-      <Link href={localePath(lang)} className="text-sm text-zinc-500 hover:underline">{t.detail.back}</Link>
+      <Link href={localePath(lang)} className="link-accent text-sm">{t.detail.back}</Link>
       <SourceBanner source={source} t={t.source} />
       <article className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <section className="flex flex-col gap-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
@@ -51,7 +51,7 @@ async function SkillDetail({ params }: { params: PageProps<"/[lang]/skills/[slug
           </div>
           <JsonBlock title={t.detail.inputSchema} value={skill.inputSchema} />
           <JsonBlock title={t.detail.outputSchema} value={skill.outputSchema} />
-          <Link href={localePath(lang, "/agent")} className="self-start text-sm underline">{t.detail.askAgent} →</Link>
+          <Link href={localePath(lang, "/agent")} className="link-accent self-start text-sm">{t.detail.askAgent} →</Link>
         </section>
         <RunPanel slug={skill.slug} inputSchema={skill.inputSchema} lang={lang} t={t.run} />
       </article>

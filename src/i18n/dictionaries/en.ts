@@ -5,9 +5,12 @@ const en: Dictionary = {
     description: "A hub of agent skill cards with an API for external agents.",
   },
   nav: {
+    overview: "Overview",
     skills: "Skill cards",
     agent: "Talk to the agent",
-    settings: "LLM / key settings",
+    settings: "LLM / keys",
+    network: "Network .json",
+    create: "Create Skill",
     language: "Language",
   },
   source: {
@@ -15,8 +18,18 @@ const en: Dictionary = {
     database: "Data from the database",
   },
   home: {
-    title: "Agent Skill Hub",
-    tagline: "A hub of agent skill cards: read the spec, try a run, and connect through the API.",
+    heroLine1: "Build, Deploy, and Share",
+    heroLine2: "AI Agent Skills.",
+    subtitle: "The open AI agent skill builder and network platform. Design agent capabilities with an open .json specification, run them right in your browser, and configure interactive LLM agents with your own key.",
+    features: {
+      create: { title: "Custom Skill Creation", body: "Define input fields, prompt, model and output JSON schema on a card." },
+      network: { title: "Open .json Network", body: "External agents discover and connect through public JSON files." },
+      runtime: { title: "Browser Runtime", body: "Instant execution and testing of agent skills in your browser." },
+    },
+    configTitle: "Interactive Agent/LLM Configuration",
+    configBody: "Pick a router, model and your own key. Keys stay in this browser.",
+    configCta: "Configure",
+    cardsTitle: "Skill cards",
     searchPlaceholder: "Search skills…",
     search: "Search",
     empty: "No skill cards are published yet.",
@@ -86,6 +99,12 @@ const en: Dictionary = {
     remove: "Delete",
     agentKeyTitle: "External agent connection keys",
     agentKeyBody: "Keys for POST /api/v1/skills/[slug]/invoke are separate from the LLM key above and stored only as hashes on the server. They are issued per skill card (enabled in a later step).",
+  },
+  footer: {
+    group: "Dechasawat Group",
+    manifest: "Agent manifest",
+    api: "Public API",
+    rights: "All rights reserved.",
   },
   offline: {
     title: "You are offline",

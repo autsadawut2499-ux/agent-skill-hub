@@ -3,9 +3,12 @@ const th = {
     description: "ศูนย์รวมการ์ดทักษะเอเจนต์ พร้อม API ให้เอเจนต์ภายนอกเรียกใช้",
   },
   nav: {
+    overview: "ภาพรวม",
     skills: "การ์ดทักษะ",
     agent: "คุยกับเอเจนต์",
     settings: "ตั้งค่า LLM / คีย์",
+    network: "เครือข่าย .json",
+    create: "สร้างทักษะ",
     language: "ภาษา",
   },
   source: {
@@ -13,8 +16,18 @@ const th = {
     database: "ข้อมูลจากฐานข้อมูล",
   },
   home: {
-    title: "Agent Skill Hub",
-    tagline: "ศูนย์รวมการ์ดทักษะเอเจนต์ ดูสเปก ทดลองรัน และเชื่อมต่อผ่าน API",
+    heroLine1: "สร้าง เผยแพร่ และแบ่งปัน",
+    heroLine2: "ทักษะเอเจนต์ AI",
+    subtitle: "แพลตฟอร์มเปิดสำหรับสร้างทักษะเอเจนต์ AI ออกแบบความสามารถด้วยสเปก .json แบบเปิด รันได้ทันทีในเบราว์เซอร์ และตั้งค่าเอเจนต์ LLM ด้วยคีย์ของคุณเอง",
+    features: {
+      create: { title: "สร้างทักษะเอง", body: "กำหนดช่องรับเข้า prompt โมเดล และ output JSON schema บนการ์ด" },
+      network: { title: "เครือข่าย .json แบบเปิด", body: "เอเจนต์ภายนอกค้นพบและเชื่อมต่อผ่านไฟล์ JSON สาธารณะ" },
+      runtime: { title: "Runtime ในเบราว์เซอร์", body: "รันและทดสอบทักษะเอเจนต์ได้ทันทีในเบราว์เซอร์" },
+    },
+    configTitle: "ตั้งค่าเอเจนต์ / LLM แบบโต้ตอบ",
+    configBody: "เลือก router โมเดล และคีย์ของคุณเอง คีย์เก็บในเบราว์เซอร์นี้เท่านั้น",
+    configCta: "ตั้งค่า",
+    cardsTitle: "การ์ดทักษะ",
     searchPlaceholder: "ค้นหาทักษะ…",
     search: "ค้นหา",
     empty: "ยังไม่มีการ์ดทักษะที่เผยแพร่",
@@ -84,6 +97,12 @@ const th = {
     remove: "ลบ",
     agentKeyTitle: "คีย์เชื่อมต่อเอเจนต์ภายนอก",
     agentKeyBody: "คีย์สำหรับเรียก POST /api/v1/skills/[slug]/invoke แยกจากคีย์ LLM ด้านบน และเก็บเป็นแฮชบนเซิร์ฟเวอร์ ออกได้ต่อการ์ดทักษะ (เปิดใช้ในขั้นถัดไป)",
+  },
+  footer: {
+    group: "Dechasawat Group",
+    manifest: "Agent manifest",
+    api: "API สาธารณะ",
+    rights: "สงวนลิขสิทธิ์",
   },
   offline: {
     title: "ไม่ได้เชื่อมต่ออินเทอร์เน็ต",

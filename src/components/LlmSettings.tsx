@@ -88,7 +88,7 @@ export function LlmSettings({ t }: { t: Dictionary["settings"] }) {
           {t.apiKey}
           <input value={key} onChange={(e) => setKey(e.target.value)} type="password" autoComplete="off" className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
         </label>
-        <button type="submit" disabled={!byok} className="self-start rounded-md bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">
+        <button type="submit" disabled={!byok} className="btn-primary self-start">
           {t.save}
         </button>
         {message && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{message}</p>}
@@ -102,11 +102,11 @@ export function LlmSettings({ t }: { t: Dictionary["settings"] }) {
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
               <span>
                 <strong>{p.name}</strong> · {p.router} · {p.model || t.defaultModel} · {maskKey(p.key, t.noKey)}
-                {store.selectedId === p.id && <span className="ml-2 rounded bg-zinc-900 px-2 py-0.5 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900">{t.active}</span>}
+                {store.selectedId === p.id && <span className="ml-2 rounded bg-cyan-400/15 px-2 py-0.5 text-xs text-cyan-200">{t.active}</span>}
               </span>
               <span className="flex gap-2">
-                <button type="button" onClick={() => byok && setStore(byok.selectByokProfile(p.id))} className="underline">{t.select}</button>
-                <button type="button" onClick={() => byok && setStore(byok.deleteByokProfile(p.id))} className="text-red-600 underline">{t.remove}</button>
+                <button type="button" onClick={() => byok && setStore(byok.selectByokProfile(p.id))} className="link-accent">{t.select}</button>
+                <button type="button" onClick={() => byok && setStore(byok.deleteByokProfile(p.id))} className="text-red-400 hover:underline">{t.remove}</button>
               </span>
             </li>
           ))}

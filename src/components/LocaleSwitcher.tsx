@@ -11,7 +11,7 @@ type Props = { current: Locale; label: string };
 
 function LocaleLinks({ current, label, rest }: Props & { rest: string }) {
   return (
-    <div role="group" aria-label={label} className="flex overflow-hidden rounded-full border border-zinc-300 text-xs dark:border-zinc-700">
+    <div role="group" aria-label={label} className="flex overflow-hidden rounded-full border border-cyan-300/25 text-xs">
       {locales.map((locale) => (
         <Link
           key={locale}
@@ -21,7 +21,7 @@ function LocaleLinks({ current, label, rest }: Props & { rest: string }) {
           onClick={() => {
             document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`;
           }}
-          className={`px-3 py-1 ${locale === current ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : ""}`}
+          className={`px-3 py-1 ${locale === current ? "bg-cyan-400/20 text-cyan-100" : "text-zinc-400 hover:text-zinc-100"}`}
         >
           {LABELS[locale]}
         </Link>
