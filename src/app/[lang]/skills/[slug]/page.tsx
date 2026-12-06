@@ -1,26 +1,57 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { RunPanel } from "@/components/RunPanel";
-import { ModeBadge } from "@/components/SkillCard";
+import { SkillConnect } from "@/components/SkillConnect";
+import { ModeBadge, schemaFields } from "@/components/SkillCard";
 import { SourceBanner } from "@/components/SourceBanner";
-import { defaultLocale, getDictionary, isLocale, localePath, type Locale } from "@/i18n";
+import { defaultLocale, getDictionary, isLocale, localePath, type Dictionary, type Locale } from "@/i18n";
+import { exampleFromSchema } from "@/lib/runs/json-schema";
 import { getSkillCard } from "@/lib/skills/store";
+import type { SkillCard } from "@/lib/skills/types";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/skills/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   return { title: slug };
 }
 
-function JsonBlock({ title, value }: { title: string; value: unknown }) {
+function FieldTable({ title, schema, t }: { title: string; schema: Record<string, unknown>; t: Dictionary["detail"] }) {
+  const props = (schema.properties ?? {}) as Record<string, { type?: unknown; description?: string }>;
+  const required = new Set((schema.required as string[] | undefined) ?? []);
   return (
-    <details className="rounded-lg border border-zinc-200 dark:border-zinc-800">
-      <summary className="cursor-pointer px-4 py-2 text-sm font-medium">{title}</summary>
-      <pre className="overflow-x-auto border-t border-zinc-200 px-4 py-3 text-xs dark:border-zinc-800">{JSON.stringify(value, null, 2)}</pre>
-    </details>
+    <div className="flex flex-col gap-1">
+      <h3 className="font-medium">{title}</h3>
+      <table className="w-full text-left text-xs">
+        <thead className="text-zinc-500"><tr><th className="py-1 font-normal">{t.field}</th><th className="font-normal">{t.type}</th><th className="font-normal" /></tr></thead>
+        <tbody>
+          {schemaFields(schema).map((name) => (
+            <tr key={name} className="border-t border-zinc-800 align-top">
+              <td className="py-1 pr-2 font-mono">{name}{required.has(name) && <span className="text-red-400">*</span>}</td>
+              <td className="pr-2 font-mono text-zinc-400">{String(props[name]?.type ?? "any")}</td>
+              <td className="text-zinc-400">{props[name]?.description ?? ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
+}
+
+function capabilitySpec(skill: SkillCard, origin: string) {
+  return {
+    name: skill.name,
+    slug: skill.slug,
+    organization: skill.organization,
+    model: skill.model,
+    runMode: skill.liveReady ? "live" : "simulated",
+    invoke: { method: "POST", url: new URL(skill.endpointPath, origin).href, auth: "Authorization: Bearer <connection key>" },
+    connect: { method: "POST", url: new URL(`/api/skills/${skill.slug}/connect`, origin).href, body: { action: "request" } },
+    inputSchema: skill.inputSchema,
+    output: { contract: "{ mode, summary, data }", dataSchema: skill.outputSchema },
+  };
 }
 
 async function SkillDetail({ params }: { params: PageProps<"/[lang]/skills/[slug]">["params"] }) {
@@ -30,30 +61,57 @@ async function SkillDetail({ params }: { params: PageProps<"/[lang]/skills/[slug
   const t = getDictionary(lang);
   const { source, skill } = await getSkillCard(slug);
   if (!skill) notFound();
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost"}`;
+  const sample = skill.sampleInput ?? exampleFromSchema(skill.inputSchema, "example");
+  const d = t.detail;
   return (
     <>
-      <Link href={localePath(lang)} className="link-accent text-sm">{t.detail.back}</Link>
+      <Link href={localePath(lang)} className="link-accent text-sm">{d.back}</Link>
       <SourceBanner source={source} t={t.source} />
-      <article className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-        <section className="flex flex-col gap-4 rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-          <header className="flex flex-col gap-1">
-            <div className="flex items-start justify-between gap-2">
-              <h1 className="text-2xl font-semibold">{skill.name}</h1>
-              <ModeBadge live={skill.liveReady} t={t.card} />
+      <header className="card flex flex-col gap-2 p-6">
+        <p className="text-xs uppercase tracking-wider text-cyan-300">{d.organization} · {skill.organization}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h1 className="text-2xl font-semibold text-zinc-50"><span className="sr-only">{d.capability}: </span>{skill.name}</h1>
+          <ModeBadge live={skill.liveReady} t={t.card} />
+        </div>
+        <p className="text-zinc-300">{skill.description}</p>
+      </header>
+      <article className="grid gap-6 lg:grid-cols-2">
+        <SkillConnect slug={skill.slug} lang={lang} t={t.connect} invokeUrl={new URL(skill.endpointPath, origin).href} sample={JSON.stringify(sample)} />
+        <div className="flex flex-col gap-4">
+          <details open className="card p-5">
+            <summary className="cursor-pointer text-lg font-semibold">{d.spec}</summary>
+            <p className="mt-1 text-xs text-zinc-500">{d.specNote} <Link href={`/api/v1/skills/${skill.slug}`} prefetch={false} className="link-accent">{d.openSpec} →</Link></p>
+            <pre className="mt-3 max-h-96 overflow-auto rounded-md bg-zinc-950/80 p-3 font-mono text-xs">{JSON.stringify(capabilitySpec(skill, origin), null, 2)}</pre>
+          </details>
+          <details className="card p-5">
+            <summary className="cursor-pointer text-lg font-semibold">{d.deepDive}</summary>
+            <div className="mt-3 flex flex-col gap-4 text-sm">
+              <div className="flex flex-col gap-1">
+                <h3 className="font-medium">{d.workflow}</h3>
+                {skill.workflowSteps.length ? (
+                  <ol className="list-decimal space-y-1 pl-5 text-zinc-300">{skill.workflowSteps.map((step, i) => <li key={i}>{step}</li>)}</ol>
+                ) : <p className="text-xs text-zinc-500">{d.noSteps}</p>}
+              </div>
+              <FieldTable title={d.inputFields} schema={skill.inputSchema} t={d} />
+              <FieldTable title={d.outputFields} schema={skill.outputSchema} t={d} />
+              <div className="flex flex-col gap-1">
+                <h3 className="font-medium">{d.sampleInput}</h3>
+                <pre className="overflow-x-auto rounded-md bg-zinc-950/80 p-3 font-mono text-xs">{JSON.stringify(sample, null, 2)}</pre>
+              </div>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                <dt className="text-zinc-500">{d.provider}</dt><dd className="font-mono">{skill.provider}</dd>
+                <dt className="text-zinc-500">{t.card.model}</dt><dd className="font-mono">{skill.model}</dd>
+                <dt className="text-zinc-500">{d.endpoint}</dt><dd className="font-mono">POST {skill.endpointPath}</dd>
+                {skill.publishedAt && <><dt className="text-zinc-500">{d.published}</dt><dd>{new Date(skill.publishedAt).toLocaleDateString(lang)}</dd></>}
+              </dl>
+              <p className="text-xs text-zinc-500">{d.endpointNote}</p>
+              <Link href={localePath(lang, "/agent")} className="link-accent self-start text-sm">{d.askAgent} →</Link>
             </div>
-            <p className="text-sm text-zinc-500">{t.card.by} {skill.organization} · {t.card.model} <span className="font-mono">{skill.model}</span></p>
-          </header>
-          <p className="text-zinc-700 dark:text-zinc-300">{skill.description}</p>
-          <div className="flex flex-col gap-1 text-sm">
-            <h2 className="font-medium">{t.detail.endpoint}</h2>
-            <code className="rounded bg-zinc-100 px-2 py-1 text-xs dark:bg-zinc-900">POST {skill.endpointPath}</code>
-            <p className="text-xs text-zinc-500">{t.detail.endpointNote}</p>
-          </div>
-          <JsonBlock title={t.detail.inputSchema} value={skill.inputSchema} />
-          <JsonBlock title={t.detail.outputSchema} value={skill.outputSchema} />
-          <Link href={localePath(lang, "/agent")} className="link-accent self-start text-sm">{t.detail.askAgent} →</Link>
-        </section>
-        <RunPanel slug={skill.slug} inputSchema={skill.inputSchema} lang={lang} t={t.run} />
+          </details>
+          <RunPanel slug={skill.slug} inputSchema={skill.inputSchema} lang={lang} t={t.run} />
+        </div>
       </article>
     </>
   );

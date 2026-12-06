@@ -54,6 +54,8 @@ export async function POST(request: NextRequest) {
       inputSchema: draft.inputSchema,
       outputSchema: draft.outputSchema ?? { type: "object" },
       endpointPath: "",
+      workflowSteps: [],
+      sampleInput: null,
       publishedAt: null,
       liveReady: Boolean(body.aiApiKey),
     },

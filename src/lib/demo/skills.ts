@@ -1,7 +1,7 @@
 import { endpointPathFor } from "@/lib/skills/validation";
 import type { RunnableSkill, SkillCard } from "@/lib/skills/types";
 
-type DemoSkill = Omit<SkillCard, "endpointPath" | "liveReady"> & { prompt: string };
+type DemoSkill = Omit<SkillCard, "endpointPath" | "liveReady" | "sampleInput"> & { prompt: string; sampleInput: Record<string, unknown> };
 
 const DEMO_SKILLS: DemoSkill[] = [
   {
@@ -12,6 +12,8 @@ const DEMO_SKILLS: DemoSkill[] = [
     provider: "openai",
     model: "gpt-4o-mini",
     publishedAt: "2026-12-01T00:00:00.000Z",
+    workflowSteps: ["Detect the language of the text", "Pick the most important points", "Write at most maxBullets short bullets in that language"],
+    sampleInput: { text: "Next.js 16 adds a proxy file, faster builds and new caching APIs. Teams should test upgrades on a branch first.", maxBullets: 3 },
     prompt: "Summarize {{text}} into at most {{maxBullets}} short bullet points in the same language as the text.",
     inputSchema: {
       type: "object",
@@ -39,6 +41,8 @@ const DEMO_SKILLS: DemoSkill[] = [
     provider: "openai",
     model: "gpt-4o-mini",
     publishedAt: "2026-12-02T00:00:00.000Z",
+    workflowSteps: ["Find the vendor name", "Read the total amount and ISO currency", "Convert the due date to YYYY-MM-DD"],
+    sampleInput: { invoiceText: "ACME Co., Ltd. Invoice #1042. Total due: 12,500.00 THB. Payment due 15 Jan 2027." },
     prompt: "Read the invoice in {{invoiceText}} and extract the vendor name, the total amount as a number, the ISO currency code and the due date (YYYY-MM-DD).",
     inputSchema: {
       type: "object",
@@ -67,6 +71,8 @@ const DEMO_SKILLS: DemoSkill[] = [
     provider: "openai",
     model: "gpt-4o-mini",
     publishedAt: "2026-12-03T00:00:00.000Z",
+    workflowSteps: ["Read the customer review", "Classify it as positive, neutral or negative with a score", "Give up to 3 short reasons in the requested language"],
+    sampleInput: { review: "อาหารอร่อย แต่รอนานเกือบชั่วโมง", language: "th" },
     prompt: "Classify the sentiment of {{review}}. Answer the reasons in {{language}}.",
     inputSchema: {
       type: "object",

@@ -74,6 +74,9 @@ export const skills = pgTable(
     inputSchema: jsonb("input_schema").$type<JsonSchema>().notNull(),
     outputSchema: jsonb("output_schema").$type<JsonSchema>().notNull(),
     endpointPath: varchar("endpoint_path", { length: 200 }).notNull(),
+    // Public capability details shown on the card: ordered workflow steps and an example input.
+    workflowSteps: jsonb("workflow_steps").$type<string[]>().notNull().default([]),
+    sampleInput: jsonb("sample_input").$type<Record<string, unknown>>(),
 
     // Creator's AI model key: AES-GCM ciphertext (AI_KEY_ENCRYPTION_SECRET) + masked hint only.
     aiApiKeyCiphertext: text("ai_api_key_ciphertext"),
@@ -122,8 +125,25 @@ export const skillRuns = pgTable(
   (t) => [index("skill_runs_skill_created_idx").on(t.skillId, t.createdAt)],
 );
 
+// Customer connection keys for a published skill: one-way hash plus a short hint, never the plaintext.
+export const skillConnections = pgTable(
+  "skill_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    keyHash: text("key_hash").notNull(),
+    keyHint: varchar("key_hint", { length: 8 }).notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("skill_connections_key_hash_idx").on(t.keyHash), index("skill_connections_skill_idx").on(t.skillId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Organization = typeof organizations.$inferSelect;
 export type Skill = typeof skills.$inferSelect;
 export type NewSkill = typeof skills.$inferInsert;
 export type SkillRun = typeof skillRuns.$inferSelect;
+export type SkillConnection = typeof skillConnections.$inferSelect;

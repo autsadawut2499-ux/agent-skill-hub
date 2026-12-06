@@ -3,7 +3,8 @@ import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getDb, isDbConfigured, schema } from "@/db";
 import { getDemoRunnable, getDemoSkill, listDemoSkills } from "@/lib/demo/skills";
 import { systemAiConfig } from "@/lib/review/system-ai";
-import { readCreatorAiKey, recordRun } from "./repository";
+import { generateAgentKey, hashAgentKey } from "@/lib/crypto/agent-key";
+import { connectionMatches, createConnection, readCreatorAiKey, recordRun } from "./repository";
 import type { DataSource, RunnableSkill, SkillCard } from "./types";
 
 const { skills, organizations } = schema;
@@ -30,6 +31,8 @@ const cardColumns = {
   inputSchema: skills.inputSchema,
   outputSchema: skills.outputSchema,
   endpointPath: skills.endpointPath,
+  workflowSteps: skills.workflowSteps,
+  sampleInput: skills.sampleInput,
   publishedAt: skills.publishedAt,
   liveReady: sql<boolean>`${skills.aiApiKeyCiphertext} is not null`,
 };
@@ -120,5 +123,32 @@ export async function saveRun(run: Parameters<typeof recordRun>[0]): Promise<voi
     await recordRun(run);
   } catch (error) {
     console.error("Could not record skill run", error);
+  }
+}
+
+// Demo-mode connection keys (no database): hashes kept in this server process only.
+const demoConnections = new Map<string, string>();
+
+export async function requestConnection(slug: string): Promise<{ source: DataSource; key: string; keyHint: string; persisted: boolean } | null> {
+  const { source, runnable } = await getRunnableSkill(slug);
+  if (!runnable) return null;
+  if (runnable.skillId) {
+    const { key, keyHint } = await createConnection(runnable.skillId);
+    return { source, key, keyHint, persisted: true };
+  }
+  const { key, hash } = generateAgentKey();
+  if (demoConnections.size > 5000) demoConnections.clear();
+  demoConnections.set(hash, slug);
+  return { source, key, keyHint: key.slice(-4), persisted: false };
+}
+
+export async function verifyConnection(runnable: RunnableSkill, key: string | null): Promise<boolean> {
+  if (!key) return false;
+  if (!runnable.skillId) return demoConnections.get(hashAgentKey(key)) === runnable.card.slug;
+  try {
+    return await connectionMatches(runnable.skillId, key);
+  } catch (error) {
+    console.error("Connection check failed", error);
+    return false;
   }
 }

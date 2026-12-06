@@ -7,7 +7,7 @@ import { decryptAiKey, encryptAiKey } from "@/lib/crypto/ai-key";
 import { generateAgentKey, hashAgentKey } from "@/lib/crypto/agent-key";
 import { endpointPathFor, slugify, type SkillUpdate, type SkillWrite } from "./validation";
 
-const { skills, skillRuns, users, organizations } = schema;
+const { skills, skillRuns, skillConnections, users, organizations } = schema;
 const DEMO_CREATOR_EMAIL = "demo@skillhub.local";
 type SkillRow = typeof skills.$inferSelect;
 
@@ -123,4 +123,26 @@ export async function ensureCreatorOrganization(name: string) {
   await db.insert(organizations).values({ ownerId: user.id, name, slug }).onConflictDoNothing();
   const [org] = await db.select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, slug));
   return { userId: user.id, organizationId: org.id };
+}
+
+// Issues a customer connection key for a skill; only its hash and last 4 characters are stored.
+export async function createConnection(skillId: string) {
+  const { key, hash } = generateAgentKey();
+  const keyHint = key.slice(-4);
+  await getDb().insert(skillConnections).values({ skillId, keyHash: hash, keyHint });
+  return { key, keyHint };
+}
+
+// True when the key belongs to this skill: a customer connection key or the creator-issued agent key.
+export async function connectionMatches(skillId: string, key: string): Promise<boolean> {
+  const db = getDb();
+  const hash = hashAgentKey(key);
+  const [conn] = await db
+    .update(skillConnections)
+    .set({ lastUsedAt: new Date() })
+    .where(and(eq(skillConnections.skillId, skillId), eq(skillConnections.keyHash, hash)))
+    .returning({ id: skillConnections.id });
+  if (conn) return true;
+  const [skill] = await db.select({ id: skills.id }).from(skills).where(and(eq(skills.id, skillId), eq(skills.agentApiKeyHash, hash))).limit(1);
+  return Boolean(skill);
 }

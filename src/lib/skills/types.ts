@@ -13,6 +13,8 @@ export type SkillCard = {
   inputSchema: JsonSchema;
   outputSchema: JsonSchema;
   endpointPath: string;
+  workflowSteps: string[];
+  sampleInput: Record<string, unknown> | null;
   publishedAt: string | null;
   liveReady: boolean;
 };

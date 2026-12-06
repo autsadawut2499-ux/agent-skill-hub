@@ -74,5 +74,7 @@ export function buildDraft(form: CreatorForm, outputSchema: JsonSchema | null): 
     inputSchema: inferSchema(sample) as SkillWrite["inputSchema"],
     outputSchema: (outputSchema ?? { type: "object" }) as SkillWrite["outputSchema"],
     status: "published",
+    workflowSteps: form.steps.map((step) => step.trim()).filter(Boolean),
+    sampleInput: sample,
   };
 }

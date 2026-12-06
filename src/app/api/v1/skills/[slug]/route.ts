@@ -16,10 +16,12 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/skills/[s
     runMode: skill.liveReady ? "live" : "simulated",
     method: "POST",
     endpoint: new URL(skill.endpointPath, origin).href,
-    headers: { Authorization: "Bearer <agent access key>", "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer <connection key>", "Content-Type": "application/json" },
+    connect: { method: "POST", url: new URL(`/api/skills/${skill.slug}/connect`, origin).href, body: "{ action: 'request' }", note: "Returns a connection key once; only its hash is stored." },
+    workflowSteps: skill.workflowSteps,
     inputSchema: skill.inputSchema,
-    exampleInput: exampleFromSchema(skill.inputSchema, "example"),
-    output: { contract: "{ summary: string, data: object }", dataSchema: skill.outputSchema },
+    exampleInput: skill.sampleInput ?? exampleFromSchema(skill.inputSchema, "example"),
+    output: { contract: "{ mode, summary: string, data: object }", dataSchema: skill.outputSchema },
     tryInBrowser: { method: "POST", url: new URL(`/api/skills/${skill.slug}/run`, origin).href, body: "{ input: object, locale?: 'th' | 'en' }" },
   });
 }

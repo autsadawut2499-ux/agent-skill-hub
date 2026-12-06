@@ -40,11 +40,20 @@ async function main() {
           inputSchema: card.inputSchema,
           outputSchema: card.outputSchema,
           endpointPath: card.endpointPath,
+          workflowSteps: card.workflowSteps,
+          sampleInput: card.sampleInput,
           status: "published",
           publishedAt: card.publishedAt ? new Date(card.publishedAt) : new Date(),
         })
         .onConflictDoNothing()
         .returning({ slug: schema.skills.slug });
+      if (!inserted.length) {
+        // Backfill public details added after the first seed.
+        await tx
+          .update(schema.skills)
+          .set({ workflowSteps: card.workflowSteps, sampleInput: card.sampleInput })
+          .where(sql`${schema.skills.slug} = ${card.slug} and ${schema.skills.workflowSteps} = '[]'::jsonb`);
+      }
       console.log(`${card.slug}: ${inserted.length ? "inserted" : "already present"}`);
     }
   });

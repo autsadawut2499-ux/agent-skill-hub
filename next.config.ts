@@ -10,6 +10,7 @@ const PUBLIC_AGENT_FILES = [
   "/.well-known/nsdeploy-agent.json",
   "/api/v1/skills",
   "/api/v1/skills/:slug",
+  "/api/v1/skills/:slug/invoke",
 ];
 
 const nextConfig: NextConfig = {
