@@ -43,6 +43,7 @@ const th = {
     live: "รันจริงได้",
     simulated: "โหมดจำลอง",
   },
+  code: { copy: "คัดลอก", copied: "คัดลอกแล้ว", expand: "ดูทั้งหมด", collapse: "ย่อ" },
   detail: {
     organization: "องค์กร",
     capability: "ความสามารถของเอเจนต์ AI",
@@ -66,6 +67,13 @@ const th = {
     endpoint: "Endpoint สำหรับเอเจนต์",
     endpointNote: "เอเจนต์ภายนอกส่ง JSON ตาม input schema พร้อม Authorization: Bearer <connection key> และได้ { mode, summary, data } กลับ",
     askAgent: "ถามเอเจนต์เกี่ยวกับทักษะนี้",
+    platform: "แพลตฟอร์มและความเข้ากันได้",
+    platformNote: "AI ตรวจสอบของ hub เขียนจากข้อมูลที่ผู้สร้างส่งมา",
+    platformLive: "AI ตรวจสอบ",
+    platformSimulated: "จำลอง (ตามกฎ)",
+    compatibility: "ความเข้ากันได้",
+    requirements: "สิ่งที่ผู้เรียกต้องมี",
+    limitations: "ข้อจำกัด",
   },
   connect: {
     title: "เชื่อมต่อกับเอเจนต์นี้",

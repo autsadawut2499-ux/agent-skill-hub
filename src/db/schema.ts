@@ -1,3 +1,4 @@
+import type { PlatformNotes } from "@/lib/review/platform";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -77,6 +78,8 @@ export const skills = pgTable(
     // Public capability details shown on the card: ordered workflow steps and an example input.
     workflowSteps: jsonb("workflow_steps").$type<string[]>().notNull().default([]),
     sampleInput: jsonb("sample_input").$type<Record<string, unknown>>(),
+    // Validator-AI platform/compatibility notes (TH + EN), written at publish time.
+    platformNotes: jsonb("platform_notes").$type<PlatformNotes>(),
 
     // Creator's AI model key: AES-GCM ciphertext (AI_KEY_ENCRYPTION_SECRET) + masked hint only.
     aiApiKeyCiphertext: text("ai_api_key_ciphertext"),

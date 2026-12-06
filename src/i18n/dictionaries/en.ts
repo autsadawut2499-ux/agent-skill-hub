@@ -45,6 +45,7 @@ const en: Dictionary = {
     live: "Live runs",
     simulated: "Simulated",
   },
+  code: { copy: "Copy", copied: "Copied", expand: "Expand", collapse: "Collapse" },
   detail: {
     organization: "Organization",
     capability: "AI agent capability",
@@ -68,6 +69,13 @@ const en: Dictionary = {
     endpoint: "Endpoint for agents",
     endpointNote: "External agents send JSON matching the input schema with Authorization: Bearer <connection key> and receive { mode, summary, data }.",
     askAgent: "Ask the agent about this skill",
+    platform: "Platform & compatibility",
+    platformNote: "Written by the hub's validator AI from what the creator submitted.",
+    platformLive: "Validator AI",
+    platformSimulated: "Simulated (rule-based)",
+    compatibility: "Compatibility",
+    requirements: "Caller requirements",
+    limitations: "Limitations",
   },
   connect: {
     title: "Connect to this agent",

@@ -1,3 +1,4 @@
+import type { PlatformNotes } from "./platform";
 import type { FieldIssue, SkillDraft } from "@/lib/skills/validation";
 
 export type ReviewMode = "live" | "simulated";
@@ -14,4 +15,5 @@ export type ReviewResult =
       summary: string;
       findings: ReviewFinding[];
       draft: SkillDraft;
+      platformNotes: PlatformNotes;
     };

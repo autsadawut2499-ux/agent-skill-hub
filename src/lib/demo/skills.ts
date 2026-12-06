@@ -1,7 +1,8 @@
+import { simulatedPlatformNotes } from "@/lib/review/platform";
 import { endpointPathFor } from "@/lib/skills/validation";
 import type { RunnableSkill, SkillCard } from "@/lib/skills/types";
 
-type DemoSkill = Omit<SkillCard, "endpointPath" | "liveReady" | "sampleInput"> & { prompt: string; sampleInput: Record<string, unknown> };
+type DemoSkill = Omit<SkillCard, "endpointPath" | "liveReady" | "sampleInput" | "platformNotes"> & { prompt: string; sampleInput: Record<string, unknown> };
 
 const DEMO_SKILLS: DemoSkill[] = [
   {
@@ -97,7 +98,7 @@ const DEMO_SKILLS: DemoSkill[] = [
 
 function toCard({ prompt: _prompt, ...skill }: DemoSkill): SkillCard {
   void _prompt;
-  return { ...skill, endpointPath: endpointPathFor(skill.slug), liveReady: false };
+  return { ...skill, endpointPath: endpointPathFor(skill.slug), liveReady: false, platformNotes: simulatedPlatformNotes(skill) };
 }
 
 export function listDemoSkills(query?: string): SkillCard[] {

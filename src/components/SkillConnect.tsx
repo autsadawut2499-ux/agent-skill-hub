@@ -1,5 +1,6 @@
 "use client";
 
+import { CodeCard, type CodeLabels } from "./CodeCard";
 import { useEffect, useRef, useState } from "react";
 import type { Dictionary, Locale } from "@/i18n";
 import type { ChatMessage } from "@/lib/runs/execute";
@@ -12,7 +13,7 @@ type Status = "idle" | "checking" | "connected" | "invalid";
 
 // Customer side of a skill card: connection key, request-connection action and live chat with the agent.
 // The connection key is the customer's own and stays in this browser; the creator's AI key never leaves the server.
-export function SkillConnect({ slug, lang, t, invokeUrl, sample }: { slug: string; lang: Locale; t: Dictionary["connect"]; invokeUrl: string; sample: string }) {
+export function SkillConnect({ slug, lang, t, code, invokeUrl, sample }: { slug: string; lang: Locale; t: Dictionary["connect"]; code: CodeLabels; invokeUrl: string; sample: string }) {
   const [key, setKey] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [issued, setIssued] = useState<{ key: string; persisted: boolean } | null>(null);
@@ -161,7 +162,7 @@ export function SkillConnect({ slug, lang, t, invokeUrl, sample }: { slug: strin
 
       <details className="text-xs">
         <summary className="cursor-pointer text-zinc-400">{t.code}</summary>
-        <pre className="mt-2 overflow-x-auto rounded-md bg-zinc-950/80 p-3 font-mono">{curl}</pre>
+        <div className="mt-2"><CodeCard title="curl" code={curl} labels={code} json={false} /></div>
       </details>
     </section>
   );

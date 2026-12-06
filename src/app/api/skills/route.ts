@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     if (await skillSlugExists(review.draft.slug)) return Response.json({ ok: false, error: "slug_taken" }, { status: 409 });
     const owner = await ensureCreatorOrganization(org.data.organization);
     const aiApiKey = typeof body.aiApiKey === "string" && body.aiApiKey.trim() ? body.aiApiKey.trim() : undefined;
-    const skill = await createSkill(owner, { ...review.draft, aiApiKey });
+    const skill = await createSkill(owner, { ...review.draft, aiApiKey }, review.platformNotes);
     return Response.json({ ok: true, saved: true, source: "database", slug: skill.slug, hasAiKey: skill.hasAiKey, review });
   } catch (error) {
     console.error("Could not save skill", error);

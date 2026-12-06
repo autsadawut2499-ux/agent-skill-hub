@@ -16,7 +16,7 @@ export default async function CreatePage({ params }: PageProps<"/[lang]/create">
         <h1 className="glow-heading text-3xl font-bold">{t.create.title}</h1>
         <p className="text-zinc-400">{t.create.intro}</p>
       </header>
-      <CreateSkillForm lang={lang} t={t.create} run={t.run} />
+      <CreateSkillForm lang={lang} t={t.create} run={t.run} code={t.code} detail={t.detail} />
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import type { PlatformNotes } from "@/lib/review/platform";
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -27,7 +28,7 @@ function aiKeyColumns(skillId: string, aiApiKey: string | undefined) {
   return { aiApiKeyCiphertext: ciphertext, aiApiKeyHint: hint };
 }
 
-export async function createSkill(owner: { userId: string; organizationId: string }, input: SkillWrite) {
+export async function createSkill(owner: { userId: string; organizationId: string }, input: SkillWrite, platformNotes?: PlatformNotes) {
   const id = randomUUID();
   const { aiApiKey, ...fields } = input;
   const [row] = await getDb()
@@ -38,6 +39,7 @@ export async function createSkill(owner: { userId: string; organizationId: strin
       ownerId: owner.userId,
       organizationId: owner.organizationId,
       endpointPath: endpointPathFor(fields.slug),
+      platformNotes: platformNotes ?? null,
       publishedAt: fields.status === "published" ? new Date() : null,
       ...aiKeyColumns(id, aiApiKey),
     })

@@ -15,6 +15,13 @@
       "when": 1796553603216,
       "tag": "0001_skill_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796553994961,
+      "tag": "0002_platform_notes",
+      "breakpoints": true
     }
   ]
 }

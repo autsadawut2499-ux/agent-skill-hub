@@ -48,3 +48,19 @@ test("falls back to simulated mode when the system AI fails", async () => {
   assert.equal(result.mode, "simulated");
   assert.ok(result.findings.some((f) => f.field === "(review)"));
 });
+
+test("system AI platform notes are kept (TH + EN) and fall back to simulated notes", async () => {
+  const notes = { summary: "ok", compatibility: ["MCP"], requirements: ["text"], limitations: ["single run"] };
+  const fetchImpl = (async () => {
+    const content = JSON.stringify({ verdict: "approve", summary: "ดี", findings: [], platformNotes: { th: notes, en: notes } });
+    return new Response(JSON.stringify({ choices: [{ message: { content } }] }));
+  }) as unknown as typeof fetch;
+  const live = await reviewSkill(validSkill, { ai, fetchImpl });
+  assert.ok(live.ok);
+  assert.equal(live.platformNotes.mode, "live");
+  assert.deepEqual(live.platformNotes.en.compatibility, ["MCP"]);
+  const simulated = await reviewSkill(validSkill, { ai: null });
+  assert.ok(simulated.ok);
+  assert.equal(simulated.platformNotes.mode, "simulated");
+  assert.ok(simulated.platformNotes.th.requirements.length > 0);
+});

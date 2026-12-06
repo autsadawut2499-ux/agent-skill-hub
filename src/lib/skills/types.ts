@@ -1,4 +1,5 @@
 import type { JsonSchema } from "@/db/schema";
+import type { PlatformNotes } from "@/lib/review/platform";
 
 export type DataSource = "database" | "demo";
 
@@ -17,6 +18,7 @@ export type SkillCard = {
   sampleInput: Record<string, unknown> | null;
   publishedAt: string | null;
   liveReady: boolean;
+  platformNotes: PlatformNotes;
 };
 
 // Server-only material needed to run a skill. Never sent to clients.

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { CodeCard } from "@/components/CodeCard";
+import { PlatformNotesView } from "@/components/PlatformNotes";
 import { RunPanel } from "@/components/RunPanel";
 import { SkillConnect } from "@/components/SkillConnect";
 import { ModeBadge, schemaFields } from "@/components/SkillCard";
@@ -77,13 +79,17 @@ async function SkillDetail({ params }: { params: PageProps<"/[lang]/skills/[slug
         </div>
         <p className="text-zinc-300">{skill.description}</p>
       </header>
+      <details open className="card p-5">
+        <summary className="cursor-pointer text-lg font-semibold">{d.platform}</summary>
+        <div className="mt-3"><PlatformNotesView notes={skill.platformNotes} lang={lang} t={d} /></div>
+      </details>
       <article className="grid gap-6 lg:grid-cols-2">
-        <SkillConnect slug={skill.slug} lang={lang} t={t.connect} invokeUrl={new URL(skill.endpointPath, origin).href} sample={JSON.stringify(sample)} />
+        <SkillConnect slug={skill.slug} lang={lang} t={t.connect} code={t.code} invokeUrl={new URL(skill.endpointPath, origin).href} sample={JSON.stringify(sample)} />
         <div className="flex flex-col gap-4">
           <details open className="card p-5">
             <summary className="cursor-pointer text-lg font-semibold">{d.spec}</summary>
             <p className="mt-1 text-xs text-zinc-500">{d.specNote} <Link href={`/api/v1/skills/${skill.slug}`} prefetch={false} className="link-accent">{d.openSpec} →</Link></p>
-            <pre className="mt-3 max-h-96 overflow-auto rounded-md bg-zinc-950/80 p-3 font-mono text-xs">{JSON.stringify(capabilitySpec(skill, origin), null, 2)}</pre>
+            <div className="mt-3"><CodeCard title={`${skill.slug}.capability.json`} code={JSON.stringify(capabilitySpec(skill, origin), null, 2)} labels={t.code} /></div>
           </details>
           <details className="card p-5">
             <summary className="cursor-pointer text-lg font-semibold">{d.deepDive}</summary>
@@ -98,7 +104,7 @@ async function SkillDetail({ params }: { params: PageProps<"/[lang]/skills/[slug
               <FieldTable title={d.outputFields} schema={skill.outputSchema} t={d} />
               <div className="flex flex-col gap-1">
                 <h3 className="font-medium">{d.sampleInput}</h3>
-                <pre className="overflow-x-auto rounded-md bg-zinc-950/80 p-3 font-mono text-xs">{JSON.stringify(sample, null, 2)}</pre>
+                <CodeCard title="example-input.json" code={JSON.stringify(sample, null, 2)} labels={t.code} />
               </div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                 <dt className="text-zinc-500">{d.provider}</dt><dd className="font-mono">{skill.provider}</dd>

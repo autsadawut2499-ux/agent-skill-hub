@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getDb, isDbConfigured, schema } from "@/db";
 import { getDemoRunnable, getDemoSkill, listDemoSkills } from "@/lib/demo/skills";
+import { simulatedPlatformNotes, type PlatformNotes } from "@/lib/review/platform";
 import { systemAiConfig } from "@/lib/review/system-ai";
 import { generateAgentKey, hashAgentKey } from "@/lib/crypto/agent-key";
 import { connectionMatches, createConnection, readCreatorAiKey, recordRun } from "./repository";
@@ -33,6 +34,7 @@ const cardColumns = {
   endpointPath: skills.endpointPath,
   workflowSteps: skills.workflowSteps,
   sampleInput: skills.sampleInput,
+  platformNotes: skills.platformNotes,
   publishedAt: skills.publishedAt,
   liveReady: sql<boolean>`${skills.aiApiKeyCiphertext} is not null`,
 };
@@ -54,8 +56,8 @@ export function withSystemAiRunnable(runnable: RunnableSkill | null): RunnableSk
   };
 }
 
-type CardRow = Omit<SkillCard, "publishedAt"> & { publishedAt: Date | null };
-const toCard = (r: CardRow): SkillCard => ({ ...r, publishedAt: r.publishedAt?.toISOString() ?? null });
+type CardRow = Omit<SkillCard, "publishedAt" | "platformNotes"> & { publishedAt: Date | null; platformNotes: PlatformNotes | null };
+const toCard = (r: CardRow): SkillCard => ({ ...r, publishedAt: r.publishedAt?.toISOString() ?? null, platformNotes: r.platformNotes ?? simulatedPlatformNotes(r) });
 
 export async function listSkillCards(query?: string, limit = 50) {
   const q = query?.trim().slice(0, 120);

@@ -1,5 +1,6 @@
 import "server-only";
 import { skillWriteSchema, toFieldIssues, type SkillDraft } from "@/lib/skills/validation";
+import { simulatedPlatformNotes } from "./platform";
 import { ruleFindings } from "./rules";
 import { reviewWithSystemAi, systemAiConfig, type SystemAiConfig } from "./system-ai";
 import type { ReviewFinding, ReviewResult, ReviewVerdict } from "./types";
@@ -43,7 +44,8 @@ export async function reviewSkill(
       const findings = [...rules, ...live.findings].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
       const ruleVerdict = verdictFrom(rules);
       const verdict = VERDICT_RANK[ruleVerdict] < VERDICT_RANK[live.verdict] ? ruleVerdict : live.verdict;
-      return { ok: true, stage: "review", mode: "live", verdict, summary: live.summary, findings, draft };
+      const platformNotes = live.platformNotes ? { ...live.platformNotes, mode: "live" as const } : simulatedPlatformNotes(draft);
+      return { ok: true, stage: "review", mode: "live", verdict, summary: live.summary, findings, draft, platformNotes };
     } catch (error) {
       rules.push({
         severity: "info",
@@ -55,5 +57,5 @@ export async function reviewSkill(
 
   const verdict = verdictFrom(rules);
   const problems = rules.filter((f) => f.severity !== "info").length;
-  return { ok: true, stage: "review", mode: "simulated", verdict, summary: simulatedSummary(verdict, problems), findings: rules, draft };
+  return { ok: true, stage: "review", mode: "simulated", verdict, summary: simulatedSummary(verdict, problems), findings: rules, draft, platformNotes: simulatedPlatformNotes(draft) };
 }

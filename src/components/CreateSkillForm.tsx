@@ -7,9 +7,11 @@ import { localePath, type Dictionary, type Locale } from "@/i18n";
 import type { RunMode } from "@/lib/runs/execute";
 import { readRunEvents } from "@/lib/runs/stream-client";
 import type { ReviewResult } from "@/lib/review/types";
+import { CodeCard, CodeFrame } from "./CodeCard";
+import { PlatformNotesView } from "./PlatformNotes";
 import { buildDraft, CREATOR_PROVIDERS, draftSlug, inferSchema, parseJsonObject, type CreatorForm } from "@/lib/skills/creator";
 
-type Props = { lang: Locale; t: Dictionary["create"]; run: Dictionary["run"] };
+type Props = { lang: Locale; t: Dictionary["create"]; run: Dictionary["run"]; code: Dictionary["code"]; detail: Dictionary["detail"] };
 type TestState = { running: boolean; stream: string; mode?: RunMode; result?: { summary: string; data: Record<string, unknown> }; error?: string };
 type SaveState = { saving: boolean; saved?: boolean; demo?: boolean; slug?: string; error?: string };
 
@@ -28,7 +30,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function CreateSkillForm({ lang, t, run }: Props) {
+export function CreateSkillForm({ lang, t, run, code, detail }: Props) {
   const [form, setForm] = useState<CreatorForm>({
     organization: "",
     name: "",
@@ -155,11 +157,10 @@ export function CreateSkillForm({ lang, t, run }: Props) {
 
       <Step n={3} title={t.input}>
         <p className="text-xs text-zinc-400">{t.inputNote}</p>
-        <textarea value={form.inputJson} onChange={(e) => { set("inputJson", e.target.value); setJsonError(false); }} onBlur={beautify} rows={6} spellCheck={false} aria-label={t.input} className={`${inputClass} font-mono text-xs`} />
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={beautify} className="rounded-md border border-zinc-700 px-3 py-1.5 text-xs hover:border-cyan-400">{t.beautify}</button>
-          {jsonError && <span role="alert" className="text-xs text-red-400">{t.invalidJson}</span>}
-        </div>
+        <CodeFrame title="input.json" code={form.inputJson} labels={code} actions={<button type="button" onClick={beautify} className="text-[11px] text-cyan-300 hover:text-cyan-200">{t.beautify}</button>}>
+          <textarea value={form.inputJson} onChange={(e) => { set("inputJson", e.target.value); setJsonError(false); }} onBlur={beautify} rows={8} spellCheck={false} aria-label={t.input} className="block w-full resize-y bg-transparent p-4 font-mono text-xs leading-relaxed text-sky-100 outline-none" />
+        </CodeFrame>
+        {jsonError && <span role="alert" className="text-xs text-red-400">{t.invalidJson}</span>}
       </Step>
 
       <Step n={4} title={t.workflow}>
@@ -200,10 +201,8 @@ export function CreateSkillForm({ lang, t, run }: Props) {
           {!canTest && <span className="text-xs text-zinc-500">{t.testNeeds}</span>}
           {test.mode && <span className="text-xs text-zinc-400">{run.mode}: {test.mode === "live" ? run.modeLive : run.modeSimulated}</span>}
         </div>
-        <label className="flex flex-col gap-1 text-xs text-zinc-400">
-          {t.resultBox}
-          <pre data-testid="test-result" aria-live="polite" className="max-h-72 min-h-24 overflow-auto rounded-md border border-zinc-800 bg-zinc-950 p-3 text-xs text-emerald-300">{resultJson || t.resultEmpty}</pre>
-        </label>
+        <p className="text-xs text-zinc-400">{t.resultBox}</p>
+        <CodeCard title="response.json" code={resultJson || t.resultEmpty} labels={code} json={Boolean(test.result)} testId="test-result" live />
         {test.error && <p role="alert" className="text-sm text-red-400">{run.error}: {test.error}</p>}
         {tested && <p className="text-xs text-zinc-500">{t.outputNote}</p>}
       </Step>
@@ -226,6 +225,12 @@ export function CreateSkillForm({ lang, t, run }: Props) {
                 {review.issues.map((i, n) => <li key={n}><span className="font-mono">{i.path}</span>: {i.message}</li>)}
               </ul>
             )}
+          </div>
+        )}
+        {review?.ok && checkedSig === sig && (
+          <div className="flex flex-col gap-2 rounded-md border border-zinc-800 p-3">
+            <h3 className="font-medium text-zinc-100">{detail.platform}</h3>
+            <PlatformNotesView notes={review.platformNotes} lang={lang} t={detail} />
           </div>
         )}
         <div className="flex flex-wrap items-center gap-3">

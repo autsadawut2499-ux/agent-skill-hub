@@ -1,3 +1,4 @@
+import { simulatedPlatformNotes } from "@/lib/review/platform";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { locales } from "@/i18n/config";
@@ -58,6 +59,7 @@ export async function POST(request: NextRequest) {
       sampleInput: null,
       publishedAt: null,
       liveReady: Boolean(body.aiApiKey),
+      platformNotes: simulatedPlatformNotes({ name: draft.name, model: draft.model, inputSchema: draft.inputSchema, outputSchema: draft.outputSchema ?? {} }),
     },
     skillId: null,
     prompt: draft.prompt,
