@@ -1,4 +1,5 @@
 import type { PlatformNotes } from "@/lib/review/platform";
+import type { StoredServiceConnector } from "@/lib/retrieval/service-connectors";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -78,6 +79,8 @@ export const skills = pgTable(
     endpointPath: varchar("endpoint_path", { length: 200 }).notNull(),
     // Public capability details shown on the card: ordered workflow steps and an example input.
     workflowSteps: jsonb("workflow_steps").$type<string[]>().notNull().default([]),
+    /** Public https Service Connector links shown on the skill card and detail page. */
+    serviceConnectorUrls: jsonb("service_connector_urls").$type<string[]>().notNull().default([]),
     sampleInput: jsonb("sample_input").$type<Record<string, unknown>>(),
     // Validator-AI platform/compatibility notes (TH + EN), written at publish time.
     platformNotes: jsonb("platform_notes").$type<PlatformNotes>(),
@@ -131,6 +134,36 @@ export const skillRuns = pgTable(
   (t) => [index("skill_runs_skill_created_idx").on(t.skillId, t.createdAt), index("skill_runs_connection_idx").on(t.connectionId)],
 );
 
+/** Creator workspace runtime: persisted Workflow + AI API used by live Test run (no simulated fallback). */
+export const creatorRuntimeConfigs = pgTable(
+  "creator_runtime_configs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** `_draft` for new cards, or the skill slug when editing. */
+    workspaceKey: varchar("workspace_key", { length: 80 }).notNull().default("_draft"),
+    provider: varchar("provider", { length: 60 }).notNull(),
+    providerBaseUrl: text("provider_base_url"),
+    model: varchar("model", { length: 160 }).notNull(),
+    aiApiKeyCiphertext: text("ai_api_key_ciphertext").notNull(),
+    aiApiKeyHint: varchar("ai_api_key_hint", { length: 8 }).notNull(),
+    skillName: varchar("skill_name", { length: 160 }).notNull().default(""),
+    organization: varchar("organization", { length: 160 }).notNull().default(""),
+    prompt: text("prompt").notNull().default(""),
+    workflowSteps: jsonb("workflow_steps").$type<string[]>().notNull().default([]),
+    inputSchema: jsonb("input_schema").$type<JsonSchema>().notNull().default({}),
+    /** Sample / execution input taken from Agent capability JSON (not a separate test-input field). */
+    inputData: jsonb("input_data").$type<Record<string, unknown>>().notNull().default({}),
+    inputText: text("input_text").notNull().default(""),
+    /** Service Connector https links saved on Confirm (DB-first live retrieval). */
+    serviceConnectors: jsonb("service_connectors").$type<StoredServiceConnector[]>().notNull().default([]),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("creator_runtime_owner_workspace_idx").on(t.ownerId, t.workspaceKey)],
+);
+
 // Customer connection keys for a published skill: one-way hash plus a short hint, never the plaintext.
 export const skillConnections = pgTable(
   "skill_connections",
@@ -148,9 +181,18 @@ export const skillConnections = pgTable(
   (t) => [uniqueIndex("skill_connections_key_hash_idx").on(t.keyHash), index("skill_connections_skill_idx").on(t.skillId)],
 );
 
+/** Key/value site settings (e.g. Ask AI system prompt). Read DB first; code supplies fallbacks. */
+export const siteSettings = pgTable("site_settings", {
+  key: varchar("key", { length: 80 }).primaryKey(),
+  value: text("value").notNull(),
+  ...timestamps,
+});
+
 export type User = typeof users.$inferSelect;
 export type Organization = typeof organizations.$inferSelect;
 export type Skill = typeof skills.$inferSelect;
 export type NewSkill = typeof skills.$inferInsert;
 export type SkillRun = typeof skillRuns.$inferSelect;
 export type SkillConnection = typeof skillConnections.$inferSelect;
+export type CreatorRuntimeConfig = typeof creatorRuntimeConfigs.$inferSelect;
+export type SiteSetting = typeof siteSettings.$inferSelect;

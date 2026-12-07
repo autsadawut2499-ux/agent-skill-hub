@@ -7,7 +7,7 @@ export type CodeLabels = { copy: string; copied: string; expand: string; collaps
 const TOKEN = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
 
 // Minimal JSON syntax colouring: keys, strings, literals and numbers.
-export function highlightJson(code: string): ReactNode[] {
+function highlightJson(code: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   for (const m of code.matchAll(TOKEN)) {

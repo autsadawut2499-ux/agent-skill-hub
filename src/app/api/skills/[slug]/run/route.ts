@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { locales } from "@/i18n/config";
+import { resolveServiceCredentials } from "@/lib/retrieval/resolve-credentials";
 import { executeSkill, type RunEvent } from "@/lib/runs/execute";
 import { validateAgainstSchema } from "@/lib/runs/json-schema";
 import { allowRun } from "@/lib/runs/rate-limit";
@@ -37,10 +38,19 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/skills/
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let last: RunEvent | undefined;
+      const envCredentials = resolveServiceCredentials([], {
+        ownerId: "public",
+        workspaceKey: slug,
+        decrypt: false,
+      });
       for await (const event of executeSkill(runnable, body.input, {
         locale: body.locale,
         signal: request.signal,
         simulatedDelayMs: 30,
+        retrievalCredentials: {
+          ...envCredentials,
+          connectorUrls: runnable.card.serviceConnectorUrls ?? [],
+        },
       })) {
         last = event;
         controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));

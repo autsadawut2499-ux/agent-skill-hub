@@ -1,13 +1,49 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { CreateSkillForm } from "@/components/CreateSkillForm";
 import { MyCards } from "@/components/MyCards";
-import { defaultLocale, getDictionary, isLocale, type Locale } from "@/i18n";
+import { defaultLocale, getDictionary, isLocale, type Dictionary, type Locale } from "@/i18n";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/create">): Promise<Metadata> {
   return { title: getDictionary((await params).lang).create.title };
 }
 
-export default async function CreatePage({ params }: PageProps<"/[lang]/create">) {
+async function CreateBody({
+  lang,
+  searchParams,
+  create,
+  run,
+  code,
+  detail,
+  mine,
+}: {
+  lang: Locale;
+  searchParams: Promise<{ edit?: string | string[] }>;
+  create: Dictionary["create"];
+  run: Dictionary["run"];
+  code: Dictionary["code"];
+  detail: Dictionary["detail"];
+  mine: Dictionary["mine"];
+}) {
+  const edit = (await searchParams).edit;
+  const editSlug = typeof edit === "string" ? edit : undefined;
+  return (
+    <>
+      <CreateSkillForm
+        key={`${lang}:${editSlug ?? "_draft"}`}
+        lang={lang}
+        t={create}
+        run={run}
+        code={code}
+        detail={detail}
+        editSlug={editSlug}
+      />
+      <MyCards lang={lang} t={mine} detail={detail} />
+    </>
+  );
+}
+
+export default async function CreatePage({ params, searchParams }: PageProps<"/[lang]/create">) {
   const raw = (await params).lang;
   const lang: Locale = isLocale(raw) ? raw : defaultLocale;
   const t = getDictionary(lang);
@@ -17,8 +53,17 @@ export default async function CreatePage({ params }: PageProps<"/[lang]/create">
         <h1 className="glow-heading text-3xl font-bold">{t.create.title}</h1>
         <p className="text-zinc-400">{t.create.intro}</p>
       </header>
-      <CreateSkillForm lang={lang} t={t.create} run={t.run} code={t.code} detail={t.detail} />
-      <MyCards lang={lang} t={t.mine} />
+      <Suspense fallback={<p className="text-sm text-zinc-500">{t.create.loading}</p>}>
+        <CreateBody
+          lang={lang}
+          searchParams={searchParams}
+          create={t.create}
+          run={t.run}
+          code={t.code}
+          detail={t.detail}
+          mine={t.mine}
+        />
+      </Suspense>
     </main>
   );
 }

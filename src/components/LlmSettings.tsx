@@ -78,15 +78,15 @@ export function LlmSettings({ t }: { t: Dictionary["settings"] }) {
         </div>
         <label className="flex flex-col gap-1 text-sm">
           {t.router}
-          <input value={router} onChange={(e) => setRouter(e.target.value)} required type="url" className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
+          <input value={router} onChange={(e) => setRouter(e.target.value)} required type="url" placeholder={t.routerPlaceholder} className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t.model}
-          <input value={model} onChange={(e) => setModel(e.target.value)} className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
+          <input value={model} onChange={(e) => setModel(e.target.value)} placeholder={t.modelPlaceholder} className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t.apiKey}
-          <input value={key} onChange={(e) => setKey(e.target.value)} type="password" autoComplete="off" className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
+          <input value={key} onChange={(e) => setKey(e.target.value)} type="password" autoComplete="off" placeholder={t.apiKeyPlaceholder} className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
         </label>
         <button type="submit" disabled={!byok} className="btn-primary self-start">
           {t.save}

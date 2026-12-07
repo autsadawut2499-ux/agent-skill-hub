@@ -1,14 +1,25 @@
 import { z } from "zod";
 import type { JsonSchema } from "@/db/schema";
+import { defaultLocale, getDictionary, type Locale } from "@/i18n";
 
 export type SchemaIssue = { path: string; message: string };
 
-export function validateAgainstSchema(schema: JsonSchema, value: unknown): { ok: true } | { ok: false; issues: SchemaIssue[] } {
+/** Top-level property names from a JSON Schema object (empty when none). */
+export function schemaFields(schema: Record<string, unknown> | JsonSchema): string[] {
+  const props = (schema as { properties?: unknown }).properties;
+  return props && typeof props === "object" && !Array.isArray(props) ? Object.keys(props as Record<string, unknown>) : [];
+}
+
+export function validateAgainstSchema(
+  schema: JsonSchema,
+  value: unknown,
+  locale: Locale = defaultLocale,
+): { ok: true } | { ok: false; issues: SchemaIssue[] } {
   let validator: z.ZodType;
   try {
     validator = z.fromJSONSchema(schema as Parameters<typeof z.fromJSONSchema>[0]);
   } catch {
-    return { ok: false, issues: [{ path: "", message: "The skill's JSON Schema is not supported." }] };
+    return { ok: false, issues: [{ path: "", message: getDictionary(locale).run.errors.unsupportedSchema }] };
   }
   const result = validator.safeParse(value);
   if (result.success) return { ok: true };

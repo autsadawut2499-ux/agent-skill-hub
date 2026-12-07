@@ -11,7 +11,7 @@ const orgSchema = z.object({ organization: z.string().trim().min(2).max(160) });
 
 // Confirm step of the creator flow: validate and review again server-side, then publish.
 // Cards are owned by the creator identified by X-Creator-Key (a new key is issued once if missing).
-// Without a database nothing is saved and the response says so (demo mode).
+// Without a database nothing is saved and the response reports source: unavailable.
 export async function POST(request: NextRequest) {
   const client = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (!allowRun(`${client}:create`, 10)) return Response.json({ ok: false, error: "rate_limited" }, { status: 429 });
@@ -27,9 +27,9 @@ export async function POST(request: NextRequest) {
 
   const { organization: _org, ...rest } = body;
   void _org;
-  const review = await reviewSkill({ ...rest, providerBaseUrl: undefined, status: "published" });
+  const review = await reviewSkill({ ...rest, status: "published" });
   if (!review.ok || review.verdict === "reject") return Response.json({ ok: false, error: "review_failed", review }, { status: 422 });
-  if (!isDbConfigured()) return Response.json({ ok: true, saved: false, source: "demo", review });
+  if (!isDbConfigured()) return Response.json({ ok: true, saved: false, source: "unavailable", review });
 
   try {
     if (await skillSlugExists(review.draft.slug)) return Response.json({ ok: false, error: "slug_taken" }, { status: 409 });

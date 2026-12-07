@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { LOCALE_COOKIE, locales, type Locale } from "@/i18n/config";
 
-const LABELS: Record<Locale, string> = { th: "ไทย", en: "EN" };
+type Props = {
+  current: Locale;
+  label: string;
+  localeLabels: Record<Locale, string>;
+};
 
-type Props = { current: Locale; label: string };
-
-function LocaleLinks({ current, label, rest }: Props & { rest: string }) {
+function LocaleLinks({ current, label, localeLabels, rest }: Props & { rest: string }) {
   return (
     <div role="group" aria-label={label} className="flex overflow-hidden rounded-full border border-cyan-300/25 text-xs">
       {locales.map((locale) => (
@@ -23,7 +25,7 @@ function LocaleLinks({ current, label, rest }: Props & { rest: string }) {
           }}
           className={`px-3 py-1 ${locale === current ? "bg-cyan-400/20 text-cyan-100" : "text-zinc-400 hover:text-zinc-100"}`}
         >
-          {LABELS[locale]}
+          {localeLabels[locale]}
         </Link>
       ))}
     </div>

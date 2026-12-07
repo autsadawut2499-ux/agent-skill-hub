@@ -1,62 +1,70 @@
-// Idempotently copies the demo skill cards into the database so a fresh Neon branch shows the same cards as demo mode.
+/**
+ * This project no longer seeds demo/mock/sample skill cards.
+ * Published cards must come from real Create Skill uploads only.
+ *
+ * Optional cleanup: delete legacy "Skill Hub Demo" org cards when --purge-demo is passed.
+ *
+ *   npx tsx --conditions=react-server scripts/db-seed.ts --purge-demo
+ */
 import { config } from "dotenv";
-import { sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "../src/db/schema";
-import { getDemoRunnable, listDemoSkills } from "../src/lib/demo/skills";
 
 config({ path: [".env.local", ".env"] });
 
-const DEMO_EMAIL = "demo@skillhub.local";
 const DEMO_ORG_SLUG = "skill-hub-demo";
+const DEMO_SLUGS = ["text-summary", "invoice-extractor", "review-sentiment"] as const;
 
 async function main() {
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
+  const purge = process.argv.includes("--purge-demo");
+  if (!purge) {
+    console.log("Demo card seeding is disabled. Use --purge-demo to remove legacy Skill Hub Demo cards.");
+    return;
+  }
+
   const pool = new Pool({ connectionString: url });
   const db = drizzle({ client: pool, schema });
 
   await db.transaction(async (tx) => {
-    // "!" is not a valid hash, so the demo owner cannot sign in.
-    await tx.insert(schema.users).values({ email: DEMO_EMAIL, passwordHash: "!", displayName: "Skill Hub Demo" }).onConflictDoNothing();
-    const [user] = await tx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${DEMO_EMAIL}`);
-    await tx.insert(schema.organizations).values({ ownerId: user.id, name: "Skill Hub Demo", slug: DEMO_ORG_SLUG }).onConflictDoNothing();
-    const [org] = await tx.select().from(schema.organizations).where(sql`${schema.organizations.slug} = ${DEMO_ORG_SLUG}`);
+    const demoSkills = await tx
+      .select({ id: schema.skills.id, slug: schema.skills.slug })
+      .from(schema.skills)
+      .where(inArray(schema.skills.slug, [...DEMO_SLUGS]));
 
-    for (const card of listDemoSkills()) {
-      const runnable = getDemoRunnable(card.slug)!;
-      const inserted = await tx
-        .insert(schema.skills)
-        .values({
-          organizationId: org.id,
-          ownerId: user.id,
-          slug: card.slug,
-          name: card.name,
-          description: card.description,
-          prompt: runnable.prompt,
-          provider: card.provider,
-          model: card.model,
-          inputSchema: card.inputSchema,
-          outputSchema: card.outputSchema,
-          endpointPath: card.endpointPath,
-          workflowSteps: card.workflowSteps,
-          sampleInput: card.sampleInput,
-          status: "published",
-          publishedAt: card.publishedAt ? new Date(card.publishedAt) : new Date(),
-        })
-        .onConflictDoNothing()
-        .returning({ slug: schema.skills.slug });
-      if (!inserted.length) {
-        // Backfill public details added after the first seed.
-        await tx
-          .update(schema.skills)
-          .set({ workflowSteps: card.workflowSteps, sampleInput: card.sampleInput })
-          .where(sql`${schema.skills.slug} = ${card.slug} and ${schema.skills.workflowSteps} = '[]'::jsonb`);
+    const ids = demoSkills.map((s) => s.id);
+    if (ids.length) {
+      await tx.delete(schema.skillRuns).where(inArray(schema.skillRuns.skillId, ids));
+      await tx.delete(schema.skillConnections).where(inArray(schema.skillConnections.skillId, ids));
+      await tx.delete(schema.skills).where(inArray(schema.skills.id, ids));
+      console.log(`Deleted demo skills: ${demoSkills.map((s) => s.slug).join(", ")}`);
+    } else {
+      console.log("No legacy demo skill slugs found.");
+    }
+
+    const [org] = await tx.select().from(schema.organizations).where(eq(schema.organizations.slug, DEMO_ORG_SLUG));
+    if (org) {
+      const remaining = await tx.select({ id: schema.skills.id }).from(schema.skills).where(eq(schema.skills.organizationId, org.id));
+      if (!remaining.length) {
+        await tx.delete(schema.organizations).where(eq(schema.organizations.id, org.id));
+        console.log(`Deleted empty demo organization: ${DEMO_ORG_SLUG}`);
       }
-      console.log(`${card.slug}: ${inserted.length ? "inserted" : "already present"}`);
+    }
+
+    const [user] = await tx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${"demo@skillhub.local"}`);
+    if (user) {
+      const orgs = await tx.select({ id: schema.organizations.id }).from(schema.organizations).where(eq(schema.organizations.ownerId, user.id));
+      const ownedSkills = await tx.select({ id: schema.skills.id }).from(schema.skills).where(eq(schema.skills.ownerId, user.id));
+      if (!orgs.length && !ownedSkills.length) {
+        await tx.delete(schema.users).where(eq(schema.users.id, user.id));
+        console.log("Deleted unused demo user demo@skillhub.local");
+      }
     }
   });
+
   await pool.end();
 }
 

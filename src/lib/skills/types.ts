@@ -1,7 +1,8 @@
 import type { JsonSchema } from "@/db/schema";
 import type { PlatformNotes } from "@/lib/review/platform";
 
-export type DataSource = "database" | "demo";
+/** Where published skill cards were loaded from. `unavailable` means no DB — never demo cards. */
+export type DataSource = "database" | "unavailable";
 
 // Public, secret-free view of a published skill card.
 export type SkillCard = {
@@ -15,6 +16,8 @@ export type SkillCard = {
   outputSchema: JsonSchema;
   endpointPath: string;
   workflowSteps: string[];
+  /** Public https links from Service Connector rows (no secrets). */
+  serviceConnectorUrls: string[];
   sampleInput: Record<string, unknown> | null;
   publishedAt: string | null;
   liveReady: boolean;

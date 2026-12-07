@@ -1,49 +1,68 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { JsonSchema } from "@/db/schema";
-import { localePath, type Dictionary, type Locale } from "@/i18n";
+import { getDictionary, localePath, type Dictionary, type Locale } from "@/i18n";
 import type { RunMode } from "@/lib/runs/execute";
 import { readRunEvents } from "@/lib/runs/stream-client";
 import type { ReviewResult } from "@/lib/review/types";
 import { CodeCard, CodeFrame } from "./CodeCard";
+import { FormSection } from "./create/FormSection";
 import { PlatformNotesView } from "./PlatformNotes";
+import { clearCreateDraft, readCreateDraft, writeCreateDraft } from "@/lib/skills/create-draft-storage";
 import { CREATOR_CARDS_EVENT, readCreatorKey, storeCreatorKey } from "@/lib/skills/creator-key-client";
-import { buildDraft, CREATOR_PROVIDERS, draftSlug, inferSchema, parseJsonObject, type CreatorForm } from "@/lib/skills/creator";
+import { fill } from "@/lib/i18n/format";
+import {
+  buildDraft,
+  CREATOR_PROVIDERS,
+  draftSlug,
+  emptyCreatorForm,
+  findCreatorProvider,
+  inferSchema,
+  isCustomProvider,
+  parseCapabilityJson,
+  withoutJsonExportStep,
+  type CreatorForm,
+} from "@/lib/skills/creator";
+import {
+  connectorsReadyToSave,
+  emptyConnectorRow,
+  isBlankConnectorRow,
+  isCompleteConnectorRow,
+  type ConnectorRowDraft,
+} from "@/lib/retrieval/service-connectors";
+import { inputClass } from "@/lib/ui/form-classes";
 
-type Props = { lang: Locale; t: Dictionary["create"]; run: Dictionary["run"]; code: Dictionary["code"]; detail: Dictionary["detail"] };
+type ConnectorRow = ConnectorRowDraft;
+
+type Props = {
+  lang: Locale;
+  t: Dictionary["create"];
+  run: Dictionary["run"];
+  code: Dictionary["code"];
+  detail: Dictionary["detail"];
+  editSlug?: string;
+};
+
 type TestState = { running: boolean; stream: string; mode?: RunMode; result?: { summary: string; data: Record<string, unknown> }; error?: string };
-type SaveState = { saving: boolean; saved?: boolean; demo?: boolean; slug?: string; error?: string };
+type SaveState = { saving: boolean; saved?: boolean; updated?: boolean; demo?: boolean; slug?: string; creatorKey?: string; error?: string };
+type RuntimeSaveState = { saving: boolean; saved?: boolean; hint?: string; updatedAt?: string; fingerprint?: string; error?: string };
 
-const inputClass = "w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm";
-const SAMPLE = '{"text": "Team agreed to ship the beta on Friday. Anna owns QA, Ben updates the docs."}';
+export function CreateSkillForm({ lang, t, run, code, detail, editSlug }: Props) {
+  const editing = Boolean(editSlug);
+  const workspaceKey = editSlug || "_draft";
+  const initialDraftRef = useRef(readCreateDraft(workspaceKey));
+  const preferLocalDraft = useRef(Boolean(initialDraftRef.current));
+  const initialDraft = initialDraftRef.current;
 
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
-  return (
-    <section className="card flex flex-col gap-3 p-5">
-      <h2 className="flex items-center gap-3 font-semibold text-zinc-50">
-        <span className="icon-tile h-7 w-7 text-sm">{n}</span>
-        {title}
-      </h2>
-      {children}
-    </section>
+  const [form, setForm] = useState<CreatorForm>(() => initialDraft?.form ?? emptyCreatorForm(t.sampleJson));
+  const [slugLocked, setSlugLocked] = useState(() => (initialDraft ? initialDraft.slugLocked || Boolean(editSlug) : Boolean(editSlug)));
+  const [aiKey, setAiKey] = useState(() => initialDraft?.aiKey ?? "");
+  const [connectors, setConnectors] = useState<ConnectorRow[]>(() =>
+    initialDraft?.connectors?.length ? initialDraft.connectors : [emptyConnectorRow()],
   );
-}
-
-export function CreateSkillForm({ lang, t, run, code, detail }: Props) {
-  const [form, setForm] = useState<CreatorForm>({
-    organization: "",
-    name: "",
-    slug: "",
-    description: "",
-    inputJson: JSON.stringify(JSON.parse(SAMPLE), null, 2),
-    steps: [""],
-    provider: CREATOR_PROVIDERS[0].id,
-    model: CREATOR_PROVIDERS[0].model,
-  });
-  const [slugTouched, setSlugTouched] = useState(false);
-  const [aiKey, setAiKey] = useState("");
+  const [runtimeSave, setRuntimeSave] = useState<RuntimeSaveState>({ saving: false });
   const [jsonError, setJsonError] = useState(false);
   const [test, setTest] = useState<TestState>({ running: false, stream: "" });
   const [outputSchema, setOutputSchema] = useState<JsonSchema | null>(null);
@@ -51,42 +70,357 @@ export function CreateSkillForm({ lang, t, run, code, detail }: Props) {
   const [review, setReview] = useState<ReviewResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkedSig, setCheckedSig] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [save, setSave] = useState<SaveState>({ saving: false });
-
-  // Any edit after a test or check invalidates it.
-  const sig = JSON.stringify([form, aiKey]);
-  const sample = parseJsonObject(form.inputJson);
+  const [creatorKeyCopied, setCreatorKeyCopied] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [loadingEdit, setLoadingEdit] = useState(Boolean(editSlug) && !preferLocalDraft.current);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const persistReady = useRef(false);
+  const imported = parseCapabilityJson(form.inputJson);
   const steps = form.steps.filter((s) => s.trim());
-  const canTest = Boolean(form.name.trim() && sample && steps.length);
+  const persistFingerprint = JSON.stringify({
+    organization: form.organization,
+    nameLocal: form.nameLocal,
+    steps: form.steps,
+    inputJson: form.inputJson,
+    provider: form.provider,
+    model: form.model,
+    providerBaseUrl: form.providerBaseUrl,
+    aiKey,
+    connectors: connectors.map((c) => ({
+      url: c.url,
+      providerName: c.providerName,
+      apiKey: c.apiKey,
+    })),
+  });
+  const sig = JSON.stringify([persistFingerprint, runtimeSave.updatedAt]);
+  const runtimeReady = Boolean(runtimeSave.saved && runtimeSave.fingerprint === persistFingerprint);
+  // Blank rows = no external API (allowed). Filled rows must be complete (link + provider + key).
+  const connectorsValid =
+    connectors.length > 0 &&
+    (connectors.every(isBlankConnectorRow) || connectors.every((c) => isCompleteConnectorRow(c)));
+  const canConfirmRuntime = Boolean(
+    form.nameLocal.trim() &&
+      imported &&
+      steps.length &&
+      aiKey.trim() &&
+      connectorsValid &&
+      (!isCustomProvider(form.provider) || /^https:\/\//i.test(form.providerBaseUrl.trim())),
+  );
+  const needsConnectorHint =
+    review?.ok === true &&
+    checkedSig === sig &&
+    review.findings.some((f) => f.field === "serviceConnectors" || f.message.includes("Service Connector"));
+  const canTest = canConfirmRuntime && runtimeReady;
   const tested = testedSig === sig && outputSchema !== null;
   const passed = tested && checkedSig === sig && review?.ok === true && review.verdict !== "reject";
 
   const set = <K extends keyof CreatorForm>(key: K, value: CreatorForm[K]) => setForm((f) => ({ ...f, [key]: value }));
 
-  function setName(name: string) {
-    setForm((f) => ({ ...f, name, slug: slugTouched ? f.slug : name.trim() ? draftSlug(name) : "" }));
+  function setCapabilityName(nameLocal: string) {
+    setForm((f) => ({
+      ...f,
+      nameLocal,
+      nameEn: "",
+      slug: slugLocked ? f.slug : nameLocal.trim() ? draftSlug(nameLocal) : "",
+    }));
+  }
+
+  useEffect(() => {
+    const key = readCreatorKey();
+    if (!key) {
+      if (editSlug) {
+        setLoadError(t.loadError);
+        setLoadingEdit(false);
+      }
+      persistReady.current = true;
+      return;
+    }
+    let cancelled = false;
+    const keepLocal = preferLocalDraft.current;
+
+    async function load() {
+      try {
+        if (editSlug && !keepLocal) {
+          const res = await fetch(`/api/creator/skills/${encodeURIComponent(editSlug)}`, { headers: { "X-Creator-Key": key! }, cache: "no-store" });
+          if (!res.ok) throw new Error("load_failed");
+          const body = (await res.json()) as {
+            organization: string;
+            skill: {
+              name: string;
+              slug: string;
+              description: string;
+              provider: string;
+              model: string;
+              workflowSteps: string[];
+              sampleInput: Record<string, unknown> | null;
+            };
+          };
+          if (cancelled) return;
+          setForm({
+            organization: body.organization,
+            nameLocal: body.skill.name,
+            nameEn: "",
+            slug: body.skill.slug,
+            description: body.skill.description,
+            inputJson: JSON.stringify(
+              {
+                sampleInput: body.skill.sampleInput ?? {},
+                description: body.skill.description,
+                workflowSteps: body.skill.workflowSteps,
+                provider: body.skill.provider,
+                model: body.skill.model,
+              },
+              null,
+              2,
+            ),
+            steps: withoutJsonExportStep(body.skill.workflowSteps),
+            provider: CREATOR_PROVIDERS.some((p) => p.id === body.skill.provider) ? body.skill.provider : CREATOR_PROVIDERS[0]!.id,
+            model: body.skill.model,
+            providerBaseUrl: "",
+          });
+          setSlugLocked(true);
+          setLoadError("");
+        }
+
+        const runtimeRes = await fetch(`/api/creator/runtime?workspaceKey=${encodeURIComponent(workspaceKey)}`, {
+          headers: { "X-Creator-Key": key! },
+          cache: "no-store",
+        });
+        if (cancelled || !runtimeRes.ok) return;
+        const runtimeBody = (await runtimeRes.json()) as {
+          config?: {
+            aiKeyHint: string;
+            updatedAt: string;
+            provider: string;
+            model: string;
+            providerBaseUrl: string | null;
+            workflowSteps: string[];
+            organization: string;
+            skillName: string;
+          };
+        };
+        const cfg = runtimeBody.config;
+        if (!cfg) return;
+        if (!keepLocal) {
+          setForm((f) => ({
+            ...f,
+            organization: cfg.organization || f.organization,
+            nameLocal: cfg.skillName || f.nameLocal,
+            steps: cfg.workflowSteps?.length ? withoutJsonExportStep(cfg.workflowSteps) : f.steps,
+            provider: CREATOR_PROVIDERS.some((p) => p.id === cfg.provider) ? cfg.provider : f.provider,
+            model: cfg.model || f.model,
+            providerBaseUrl: cfg.providerBaseUrl ?? f.providerBaseUrl,
+          }));
+          // Service Connectors stay blank when hydrating from server; keys are not returned.
+          setConnectors([emptyConnectorRow()]);
+        }
+        // Secrets are not returned from the API; session draft may still hold a typed key.
+        setRuntimeSave({ saving: false, saved: false, hint: cfg.aiKeyHint, updatedAt: cfg.updatedAt });
+      } catch {
+        if (!cancelled && editSlug) setLoadError(t.loadError);
+      } finally {
+        if (!cancelled && editSlug) setLoadingEdit(false);
+        if (!cancelled) persistReady.current = true;
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [editSlug, t.loadError, workspaceKey]);
+
+  // Auto-save draft so route changes / back navigation restore the form.
+  useEffect(() => {
+    if (!persistReady.current && !preferLocalDraft.current) return;
+    const handle = window.setTimeout(() => {
+      writeCreateDraft({
+        v: 1,
+        workspaceKey,
+        form,
+        connectors,
+        aiKey,
+        slugLocked,
+        savedAt: Date.now(),
+      });
+      preferLocalDraft.current = true;
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [form, connectors, aiKey, slugLocked, workspaceKey]);
+
+  async function confirmRuntime() {
+    const draft = buildDraft(form, null);
+    if (!draft || !imported) {
+      setRuntimeSave({ saving: false, error: t.errors.sample_input_required });
+      return;
+    }
+    if (!aiKey.trim()) {
+      setRuntimeSave({ saving: false, error: t.errors.ai_key_required });
+      return;
+    }
+    if (isCustomProvider(form.provider) && !/^https:\/\//i.test(form.providerBaseUrl.trim())) {
+      setRuntimeSave({ saving: false, error: t.errors.provider_base_url_required });
+      return;
+    }
+    const readyConnectors = connectorsReadyToSave(
+      connectors.map((c) => ({ url: c.url, providerName: c.providerName, apiKey: c.apiKey })),
+    );
+    if (!readyConnectors) {
+      setRuntimeSave({ saving: false, error: t.errors.connector_fields_required });
+      return;
+    }
+    setRuntimeSave({ saving: true });
+    const creatorKey = readCreatorKey();
+    const headers: Record<string, string> = { "Content-Type": "application/json", ...(creatorKey ? { "X-Creator-Key": creatorKey } : {}) };
+    const response = await fetch("/api/creator/runtime", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        workspaceKey,
+        provider: form.provider,
+        providerBaseUrl: form.providerBaseUrl || undefined,
+        model: form.model,
+        aiApiKey: aiKey.trim(),
+        skillName: draft.name,
+        organization: form.organization,
+        prompt: draft.prompt,
+        workflowSteps: draft.workflowSteps,
+        inputSchema: draft.inputSchema,
+        sampleInput: imported.sampleInput,
+        serviceConnectors: readyConnectors,
+      }),
+    });
+    const body = (await response.json().catch(() => ({}))) as {
+      ok?: boolean;
+      creatorKey?: string;
+      config?: {
+        aiKeyHint: string;
+        updatedAt: string;
+      };
+      error?: keyof typeof t.errors;
+    };
+    if (body.creatorKey) storeCreatorKey(body.creatorKey);
+    if (body.ok && body.config) {
+      // Do not hydrate Service Connectors from the server — leave the in-form link rows as-is.
+      const nextFingerprint = JSON.stringify({
+        organization: form.organization,
+        nameLocal: form.nameLocal,
+        steps: form.steps,
+        inputJson: form.inputJson,
+        provider: form.provider,
+        model: form.model,
+        providerBaseUrl: form.providerBaseUrl,
+        aiKey,
+        connectors: connectors.map((c) => ({
+          url: c.url,
+          providerName: c.providerName,
+          apiKey: c.apiKey,
+        })),
+      });
+      setRuntimeSave({
+        saving: false,
+        saved: true,
+        hint: body.config.aiKeyHint,
+        updatedAt: body.config.updatedAt,
+        fingerprint: nextFingerprint,
+      });
+    } else {
+      setRuntimeSave({ saving: false, error: t.errors[body.error ?? "other"] ?? t.errors.other });
+    }
+  }
+
+  function updateConnector(id: string, patch: Partial<ConnectorRow>) {
+    setConnectors((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+  }
+
+  function addConnector() {
+    setConnectors((rows) => [...rows, emptyConnectorRow()]);
+  }
+
+  function removeConnector(id: string) {
+    setConnectors((rows) => (rows.length <= 1 ? rows : rows.filter((r) => r.id !== id)));
   }
 
   function beautify() {
-    const value = parseJsonObject(form.inputJson);
+    const value = parseCapabilityJson(form.inputJson);
     setJsonError(!value);
-    if (value) set("inputJson", JSON.stringify(value, null, 2));
+    if (!value) return;
+    try {
+      set("inputJson", JSON.stringify(JSON.parse(form.inputJson), null, 2));
+    } catch {
+      setJsonError(true);
+    }
+  }
+
+  function applyImport(text: string) {
+    const value = parseCapabilityJson(text);
+    setJsonError(!value);
+    if (!value) return;
+    setForm((f) => ({
+      ...f,
+      inputJson: JSON.stringify(JSON.parse(text), null, 2),
+      description: value.description?.trim() || f.description,
+      steps: value.workflowSteps?.length ? withoutJsonExportStep(value.workflowSteps) : f.steps,
+      provider: value.provider && CREATOR_PROVIDERS.some((p) => p.id === value.provider) ? value.provider : f.provider,
+      model: value.model?.trim() || f.model,
+    }));
+  }
+
+  async function onImportFile(file: File | undefined) {
+    if (!file) return;
+    applyImport(await file.text());
   }
 
   async function runTest() {
-    const draft = buildDraft(form, null);
-    if (!draft || !sample) return;
-    setTest({ running: true, stream: "" });
+    if (!runtimeReady) return;
+    const creatorKey = readCreatorKey();
+    if (!creatorKey) {
+      setTest({ running: false, stream: "", error: t.errors.unknown_creator });
+      return;
+    }
+
+    // Refresh active runtime from DB immediately before the live call.
+    const refresh = await fetch(`/api/creator/runtime?workspaceKey=${encodeURIComponent(workspaceKey)}`, {
+      headers: { "X-Creator-Key": creatorKey },
+      cache: "no-store",
+    });
+    if (!refresh.ok) {
+      const body = (await refresh.json().catch(() => ({}))) as { error?: keyof typeof t.errors };
+      setTest({ running: false, stream: "", error: t.errors[body.error ?? "runtime_not_saved"] ?? t.runtimeNeedSave });
+      setRuntimeSave((s) => ({ ...s, saved: false, fingerprint: undefined }));
+      return;
+    }
+    const refreshed = (await refresh.json()) as {
+      config: { aiKeyHint: string; updatedAt: string };
+    };
+    // DB is the execution source of truth; keep local confirm fingerprint so Test stays enabled.
+    setRuntimeSave((s) => ({
+      ...s,
+      saving: false,
+      saved: true,
+      hint: refreshed.config.aiKeyHint,
+      updatedAt: refreshed.config.updatedAt,
+      fingerprint: s.fingerprint ?? persistFingerprint,
+    }));
+
+    setTest({ running: true, stream: "", mode: "live" });
     setSave({ saving: false });
+    setAgreed(false);
     try {
       const response = await fetch("/api/skills/test", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ draft: { ...draft, organization: form.organization }, aiApiKey: aiKey || undefined, input: sample, locale: lang }),
+        headers: { "Content-Type": "application/json", "X-Creator-Key": creatorKey },
+        body: JSON.stringify({ workspaceKey, locale: lang }),
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { error?: string };
-        setTest({ running: false, stream: "", error: body.error ?? `HTTP ${response.status}` });
+        const body = (await response.json().catch(() => ({}))) as { error?: keyof typeof t.errors; message?: string };
+        setTest({
+          running: false,
+          stream: "",
+          error: t.errors[body.error ?? "other"] ?? body.message ?? fill(getDictionary(lang).common.httpError, { status: response.status }),
+        });
         return;
       }
       await readRunEvents(response, (ev) => {
@@ -95,7 +429,7 @@ export function CreateSkillForm({ lang, t, run, code, detail }: Props) {
         else if (ev.type === "result") {
           setTest((s) => ({ ...s, result: { summary: ev.summary, data: ev.data } }));
           setOutputSchema(inferSchema(ev.data));
-          setTestedSig(sig);
+          setTestedSig(JSON.stringify([persistFingerprint, refreshed.config.updatedAt]));
         } else setTest((s) => ({ ...s, error: ev.message }));
       });
     } catch (error) {
@@ -110,13 +444,17 @@ export function CreateSkillForm({ lang, t, run, code, detail }: Props) {
     if (!draft) return;
     setChecking(true);
     try {
+      const connectorUrls = connectors
+        .filter((c) => isCompleteConnectorRow(c))
+        .map((c) => c.url.trim());
       const response = await fetch("/api/skills/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({ ...draft, serviceConnectorUrls: connectorUrls, locale: lang }),
       });
       setReview((await response.json()) as ReviewResult);
       setCheckedSig(sig);
+      setAgreed(false);
     } finally {
       setChecking(false);
     }
@@ -124,95 +462,367 @@ export function CreateSkillForm({ lang, t, run, code, detail }: Props) {
 
   async function confirm() {
     const draft = buildDraft(form, outputSchema);
-    if (!draft) return;
+    if (!draft || !agreed) return;
     setSave({ saving: true });
     const creatorKey = readCreatorKey();
-    const response = await fetch("/api/skills", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(creatorKey ? { "X-Creator-Key": creatorKey } : {}) },
-      body: JSON.stringify({ ...draft, organization: form.organization, aiApiKey: aiKey || undefined }),
-    });
-    const body = (await response.json().catch(() => ({}))) as { ok?: boolean; saved?: boolean; slug?: string; creatorKey?: string; error?: keyof typeof t.errors };
+    const headers: Record<string, string> = { "Content-Type": "application/json", ...(creatorKey ? { "X-Creator-Key": creatorKey } : {}) };
+    const readyConnectors = connectorsReadyToSave(
+      connectors.map((c) => ({ url: c.url, providerName: c.providerName, apiKey: c.apiKey })),
+    );
+    if (!readyConnectors) {
+      setSave({ saving: false, error: t.errors.connector_fields_required });
+      return;
+    }
+    const payload = {
+      ...draft,
+      organization: form.organization,
+      aiApiKey: aiKey || undefined,
+      serviceConnectorUrls: readyConnectors.map((c) => c.url),
+    };
+    const response = editing
+      ? await fetch(`/api/creator/skills/${encodeURIComponent(editSlug!)}`, { method: "PATCH", headers, body: JSON.stringify(payload) })
+      : await fetch("/api/skills", { method: "POST", headers, body: JSON.stringify(payload) });
+    const body = (await response.json().catch(() => ({}))) as {
+      ok?: boolean;
+      saved?: boolean;
+      slug?: string;
+      creatorKey?: string;
+      error?: keyof typeof t.errors;
+    };
     if (body.creatorKey) storeCreatorKey(body.creatorKey);
     if (body.saved) window.dispatchEvent(new Event(CREATOR_CARDS_EVENT));
-    if (body.ok) setSave({ saving: false, saved: body.saved, demo: !body.saved, slug: body.slug });
-    else setSave({ saving: false, error: t.errors[body.error ?? "other"] ?? t.errors.other });
+    if (body.ok) {
+      clearCreateDraft(workspaceKey);
+      preferLocalDraft.current = false;
+      setSave({
+        saving: false,
+        saved: body.saved,
+        updated: editing && body.saved,
+        demo: !body.saved,
+        slug: body.slug ?? editSlug,
+        creatorKey: body.creatorKey,
+      });
+    } else {
+      setSave({ saving: false, error: t.errors[body.error ?? "other"] ?? t.errors.other });
+    }
+  }
+
+  function downloadResult() {
+    if (!test.result) return;
+    const blob = new Blob([JSON.stringify(test.result, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${form.slug || "skill"}-result.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   const resultJson = test.result ? JSON.stringify(test.result, null, 2) : test.stream;
 
+  if (loadingEdit) return <p className="text-sm text-zinc-500">{t.loading}</p>;
+
   return (
     <div className="flex flex-col gap-4">
-      <Step n={1} title={t.org}>
-        <input value={form.organization} onChange={(e) => set("organization", e.target.value)} placeholder={t.orgPlaceholder} maxLength={160} className={inputClass} aria-label={t.org} />
-      </Step>
+      {editing && (
+        <p className="rounded-md border border-cyan-400/30 bg-cyan-400/5 px-3 py-2 text-sm text-cyan-100">
+          {t.editing}: <span className="font-mono">{editSlug}</span>
+        </p>
+      )}
+      {loadError && <p role="alert" className="text-sm text-red-400">{loadError}</p>}
 
-      <Step n={2} title={t.capability}>
-        <input value={form.name} onChange={(e) => setName(e.target.value)} placeholder={t.capabilityPlaceholder} maxLength={160} className={inputClass} aria-label={t.capability} />
+      <FormSection title={t.org}>
+        <input value={form.organization} onChange={(e) => set("organization", e.target.value)} placeholder={t.orgPlaceholder} maxLength={160} className={inputClass} aria-label={t.org} />
+      </FormSection>
+
+      <FormSection title={t.capability}>
+        <input
+          value={form.nameLocal}
+          onChange={(e) => setCapabilityName(e.target.value)}
+          placeholder={t.capabilityPlaceholder}
+          maxLength={160}
+          className={inputClass}
+          aria-label={t.capability}
+        />
         <label className="flex flex-col gap-1 text-xs text-zinc-400">
           {t.slug}
-          <input value={form.slug} onChange={(e) => { setSlugTouched(true); set("slug", e.target.value.toLowerCase()); }} maxLength={80} className={`${inputClass} font-mono`} />
+          <input
+            value={form.slug}
+            readOnly={slugLocked}
+            onChange={(e) => set("slug", e.target.value.toLowerCase())}
+            placeholder={t.slugPlaceholder}
+            maxLength={80}
+            className={`${inputClass} font-mono read-only:opacity-70`}
+          />
         </label>
         <label className="flex flex-col gap-1 text-xs text-zinc-400">
           {t.description}
           <textarea value={form.description} onChange={(e) => set("description", e.target.value)} placeholder={t.descriptionPlaceholder} rows={2} maxLength={1000} className={inputClass} />
         </label>
-      </Step>
+      </FormSection>
 
-      <Step n={3} title={t.input}>
+      <FormSection title={t.input}>
         <p className="text-xs text-zinc-400">{t.inputNote}</p>
-        <CodeFrame title="input.json" code={form.inputJson} labels={code} actions={<button type="button" onClick={beautify} className="text-[11px] text-cyan-300 hover:text-cyan-200">{t.beautify}</button>}>
-          <textarea value={form.inputJson} onChange={(e) => { set("inputJson", e.target.value); setJsonError(false); }} onBlur={beautify} rows={8} spellCheck={false} aria-label={t.input} className="block w-full resize-y bg-transparent p-4 font-mono text-xs leading-relaxed text-sky-100 outline-none" />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => fileRef.current?.click()} className="rounded-md border border-zinc-700 px-3 py-1.5 text-xs text-zinc-200 hover:border-zinc-500">
+            {t.importFile}
+          </button>
+          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onImportFile(e.target.files?.[0])} />
+        </div>
+        <CodeFrame title={code.capabilityJson} code={form.inputJson} labels={code} actions={<button type="button" onClick={beautify} className="text-[11px] text-cyan-300 hover:text-cyan-200">{t.beautify}</button>}>
+          <textarea
+            value={form.inputJson}
+            onChange={(e) => {
+              set("inputJson", e.target.value);
+              setJsonError(false);
+            }}
+            onBlur={() => {
+              // Defer so right-click paste can finish before JSON beautify runs.
+              window.setTimeout(() => beautify(), 0);
+            }}
+            rows={10}
+            spellCheck={false}
+            aria-label={t.input}
+            className="block w-full resize-y bg-transparent p-4 font-mono text-xs leading-relaxed text-white outline-none"
+          />
         </CodeFrame>
-        {jsonError && <span role="alert" className="text-xs text-red-400">{t.invalidJson}</span>}
-      </Step>
+        {jsonError && (
+          <span role="alert" className="text-xs text-red-400">
+            {t.invalidJson}
+          </span>
+        )}
+      </FormSection>
 
-      <Step n={4} title={t.workflow}>
-        <ol className="flex flex-col gap-2">
-          {form.steps.map((step, i) => (
-            <li key={i} className="flex items-start gap-2">
-              <span className="mt-2 w-14 shrink-0 text-xs text-cyan-300">{t.stepLabel} {i + 1}</span>
-              <textarea value={step} onChange={(e) => set("steps", form.steps.map((s, j) => (j === i ? e.target.value : s)))} placeholder={t.stepPlaceholder} rows={2} maxLength={1000} aria-label={`${t.stepLabel} ${i + 1}`} className={inputClass} />
-              {form.steps.length > 1 && (
-                <button type="button" onClick={() => set("steps", form.steps.filter((_, j) => j !== i))} aria-label={t.removeStep} title={t.removeStep} className="mt-1.5 px-2 text-zinc-500 hover:text-red-400">×</button>
-              )}
-            </li>
-          ))}
-        </ol>
-        <button type="button" onClick={() => set("steps", [...form.steps, ""])} className="link-accent self-start text-sm">{t.addStep}</button>
-      </Step>
+      <FormSection title={t.workflow}>
+        <p className="text-xs text-zinc-500">{t.workflowJsonNote}</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs text-zinc-500">
+              <tr>
+                <th className="w-16 py-1 font-normal">{t.stepCol}</th>
+                <th className="font-normal">{t.workflow}</th>
+                <th className="w-10" />
+              </tr>
+            </thead>
+            <tbody>
+              {form.steps.map((step, i) => (
+                <tr key={i} className="align-top border-t border-zinc-800">
+                  <td className="py-2 pr-2 font-mono text-xs text-cyan-300">{i + 1}</td>
+                  <td className="py-2 pr-2">
+                    <textarea
+                      value={step}
+                      onChange={(e) => set("steps", form.steps.map((s, j) => (j === i ? e.target.value : s)))}
+                      placeholder={t.stepPlaceholder}
+                      rows={2}
+                      maxLength={1000}
+                      aria-label={`${t.stepLabel} ${i + 1}`}
+                      className={inputClass}
+                    />
+                  </td>
+                  <td className="py-2">
+                    {form.steps.length > 1 && (
+                      <button type="button" onClick={() => set("steps", form.steps.filter((_, j) => j !== i))} aria-label={t.removeStep} title={t.removeStep} className="px-2 text-zinc-500 hover:text-red-400">
+                        ×
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              <tr className="align-top border-t border-cyan-400/20 bg-cyan-400/5">
+                <td className="py-2 pr-2 font-mono text-xs text-cyan-300">{form.steps.length + 1}</td>
+                <td className="py-2 pr-2">
+                  <textarea value={t.jsonExportStep} readOnly rows={2} aria-label={t.workflowJsonLocked} className={`${inputClass} cursor-not-allowed opacity-80`} />
+                  <p className="mt-1 text-[11px] text-cyan-200/80">{t.workflowJsonLocked}</p>
+                </td>
+                <td className="py-2" />
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button type="button" onClick={() => set("steps", [...form.steps, ""])} className="link-accent self-start text-sm">
+          {t.addStep}
+        </button>
+      </FormSection>
 
-      <Step n={5} title={t.aiKey}>
+      <FormSection title={t.aiKey}>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-xs text-zinc-400">
             {t.provider}
-            <select value={form.provider} onChange={(e) => { const p = CREATOR_PROVIDERS.find((x) => x.id === e.target.value)!; setForm((f) => ({ ...f, provider: p.id, model: p.model })); }} className={inputClass}>
-              {CREATOR_PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            <select
+              value={form.provider}
+              onChange={(e) => {
+                const p = findCreatorProvider(e.target.value) ?? CREATOR_PROVIDERS[0]!;
+                setForm((f) => ({
+                  ...f,
+                  provider: p.id,
+                  model: p.model,
+                  providerBaseUrl: p.custom ? f.providerBaseUrl : "",
+                }));
+              }}
+              className={inputClass}
+            >
+              {CREATOR_PROVIDERS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.custom ? t.providerCustom : p.label}
+                </option>
+              ))}
             </select>
           </label>
           <label className="flex flex-col gap-1 text-xs text-zinc-400">
             {t.model}
-            <input value={form.model} onChange={(e) => set("model", e.target.value)} maxLength={160} className={`${inputClass} font-mono`} />
+            <input
+              value={form.model}
+              onChange={(e) => set("model", e.target.value)}
+              list={`model-suggestions-${form.provider}`}
+              placeholder={t.modelPlaceholder}
+              maxLength={160}
+              className={`${inputClass} font-mono`}
+            />
+            <datalist id={`model-suggestions-${form.provider}`}>
+              {(() => {
+                const suggested = findCreatorProvider(form.provider)?.model;
+                return suggested ? <option value={suggested} /> : null;
+              })()}
+            </datalist>
           </label>
         </div>
-        <input type="password" value={aiKey} onChange={(e) => setAiKey(e.target.value)} autoComplete="off" placeholder="API key" aria-label={t.aiKey} className={`${inputClass} font-mono`} />
+        {isCustomProvider(form.provider) && (
+          <label className="flex flex-col gap-1 text-xs text-zinc-400">
+            {t.providerBaseUrl}
+            <input
+              value={form.providerBaseUrl}
+              onChange={(e) => set("providerBaseUrl", e.target.value)}
+              placeholder={t.providerBaseUrlPlaceholder}
+              type="url"
+              required
+              className={`${inputClass} font-mono`}
+            />
+            <span className="text-[11px] text-zinc-500">{t.providerBaseUrlNote}</span>
+          </label>
+        )}
+        <input
+          type="password"
+          value={aiKey}
+          onChange={(e) => setAiKey(e.target.value)}
+          autoComplete="off"
+          placeholder={t.apiKeyPlaceholder}
+          aria-label={t.aiKey}
+          className={`${inputClass} font-mono`}
+        />
         <p className="text-xs text-zinc-500">{t.keyNote}</p>
-      </Step>
+      </FormSection>
 
-      <Step n={6} title={t.test}>
+      <FormSection title={t.serviceConnectors}>
+        <p className="text-xs text-zinc-400">{t.serviceConnectorsNote}</p>
+        <div id="service-connectors" className="flex flex-col gap-3">
+          {connectors.map((row, index) => (
+            <div key={row.id} className="grid gap-2 rounded-md border border-zinc-800 p-3 sm:grid-cols-[1.2fr_1fr_1fr_auto]">
+              <label className="flex flex-col gap-1 text-xs text-zinc-400">
+                {t.connectorLink}
+                <input
+                  type="url"
+                  value={row.url}
+                  onChange={(e) => updateConnector(row.id, { url: e.target.value })}
+                  autoComplete="off"
+                  placeholder={t.connectorLinkPlaceholder}
+                  className={`${inputClass} font-mono`}
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-zinc-400">
+                {t.connectorProviderName}
+                <input
+                  type="text"
+                  value={row.providerName}
+                  onChange={(e) => updateConnector(row.id, { providerName: e.target.value })}
+                  autoComplete="off"
+                  placeholder={t.connectorProviderPlaceholder}
+                  className={inputClass}
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-zinc-400">
+                {t.connectorApiKey}
+                <input
+                  type="password"
+                  value={row.apiKey}
+                  onChange={(e) => updateConnector(row.id, { apiKey: e.target.value })}
+                  autoComplete="off"
+                  placeholder={t.apiKeyPlaceholder}
+                  className={`${inputClass} font-mono`}
+                />
+              </label>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={() => removeConnector(row.id)}
+                  disabled={connectors.length <= 1}
+                  className="rounded-md border border-zinc-700 px-3 py-2 text-xs text-zinc-300 hover:border-zinc-500 disabled:opacity-40"
+                  aria-label={`${t.connectorRemove} ${index + 1}`}
+                >
+                  {t.connectorRemove}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={addConnector} className="link-accent self-start text-sm">
+          {t.connectorAdd}
+        </button>
+      </FormSection>
+
+      <div className="flex flex-col gap-2 rounded-md border border-zinc-800 px-3 py-3">
+        <button
+          type="button"
+          onClick={() => void confirmRuntime()}
+          disabled={runtimeSave.saving || !canConfirmRuntime}
+          className="btn-primary self-start disabled:opacity-40"
+        >
+          {runtimeSave.saving ? t.runtimeSaving : t.runtimeConfirm}
+        </button>
+        {runtimeReady && (
+          <p className="text-xs text-emerald-300">
+            {t.runtimeSaved}
+            {runtimeSave.hint ? ` · ••••${runtimeSave.hint}` : ""}
+          </p>
+        )}
+        {!runtimeReady && !runtimeSave.error && <p className="text-xs text-zinc-500">{t.runtimeNeedSave}</p>}
+        {runtimeSave.error && (
+          <p role="alert" className="text-sm text-red-400">
+            {runtimeSave.error}
+          </p>
+        )}
+      </div>
+
+      <FormSection title={t.test}>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={runTest} disabled={!canTest || test.running} className="btn-primary disabled:opacity-40">{test.running ? t.testing : t.runTest}</button>
+          <button type="button" onClick={() => void runTest()} disabled={!canTest || test.running} className="btn-primary disabled:opacity-40">
+            {test.running ? t.testing : t.runTest}
+          </button>
+          {test.result && (
+            <button type="button" onClick={downloadResult} className="rounded-md border border-zinc-700 px-3 py-1.5 text-xs text-zinc-200 hover:border-zinc-500">
+              {t.downloadResult}
+            </button>
+          )}
           {!canTest && <span className="text-xs text-zinc-500">{t.testNeeds}</span>}
-          {test.mode && <span className="text-xs text-zinc-400">{run.mode}: {test.mode === "live" ? run.modeLive : run.modeSimulated}</span>}
+          {test.mode === "live" && (
+            <span className="text-xs text-emerald-300">
+              {run.mode}: {run.modeLive}
+            </span>
+          )}
         </div>
         <p className="text-xs text-zinc-400">{t.resultBox}</p>
-        <CodeCard title="response.json" code={resultJson || t.resultEmpty} labels={code} json={Boolean(test.result)} testId="test-result" live />
-        {test.error && <p role="alert" className="text-sm text-red-400">{run.error}: {test.error}</p>}
+        <CodeCard title={code.responseJson} code={resultJson || t.resultEmpty} labels={code} json={Boolean(test.result)} testId="test-result" live />
+        {test.error && (
+          <p role="alert" className="text-sm text-red-400">
+            {run.error}: {test.error}
+          </p>
+        )}
         {tested && <p className="text-xs text-zinc-500">{t.outputNote}</p>}
-      </Step>
+      </FormSection>
 
-      <Step n={7} title={t.validate}>
-        <button type="button" onClick={runCheck} disabled={!tested || checking} className="btn-primary self-start disabled:opacity-40">{checking ? t.checking : t.runCheck}</button>
+      <FormSection title={t.validate}>
+        <button type="button" onClick={runCheck} disabled={!tested || checking} className="btn-primary self-start disabled:opacity-40">
+          {checking ? t.checking : t.runCheck}
+        </button>
         {!tested && <p className="text-xs text-zinc-500">{t.needTest}</p>}
         {review && checkedSig === sig && (
           <div role="status" className={`rounded-md border p-3 text-sm ${passed ? "border-emerald-500/40 bg-emerald-500/10" : "border-red-500/40 bg-red-500/10"}`}>
@@ -221,12 +831,44 @@ export function CreateSkillForm({ lang, t, run, code, detail }: Props) {
               <>
                 <p className="mt-1 text-xs text-zinc-400">{review.summary}</p>
                 <ul className="mt-2 list-disc pl-5 text-xs">
-                  {review.findings.map((f, i) => <li key={i}><span className="font-mono">{f.severity} · {f.field}</span>: {f.message}</li>)}
+                  {review.findings.map((f, i) => (
+                    <li key={i}>
+                      <span className="font-mono">
+                        {(f.severity === "error" ? t.severityError : f.severity === "warning" ? t.severityWarning : t.severityInfo)} · {f.field}
+                      </span>
+                      : {f.message}
+                    </li>
+                  ))}
                 </ul>
+                {needsConnectorHint && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+                    <p className="flex-1">{t.connectorReviewHint}</p>
+                    <button
+                      type="button"
+                      className="link-accent shrink-0"
+                      onClick={() => {
+                        if (connectors.every(isBlankConnectorRow)) {
+                          document.getElementById("service-connectors")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          return;
+                        }
+                        addConnector();
+                        window.setTimeout(() => {
+                          document.getElementById("service-connectors")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }, 0);
+                      }}
+                    >
+                      {t.connectorAdd}
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
               <ul className="mt-2 list-disc pl-5 text-xs">
-                {review.issues.map((i, n) => <li key={n}><span className="font-mono">{i.path}</span>: {i.message}</li>)}
+                {review.issues.map((i, n) => (
+                  <li key={n}>
+                    <span className="font-mono">{i.path}</span>: {i.message}
+                  </li>
+                ))}
               </ul>
             )}
           </div>
@@ -237,17 +879,52 @@ export function CreateSkillForm({ lang, t, run, code, detail }: Props) {
             <PlatformNotesView notes={review.platformNotes} lang={lang} t={detail} />
           </div>
         )}
+        <label className="flex items-start gap-2 text-sm text-zinc-300">
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} disabled={!passed} className="mt-1" />
+          <span>{t.agree}</span>
+        </label>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={confirm} disabled={!passed || save.saving || save.saved} className="btn-primary disabled:opacity-40">{save.saving ? t.saving : t.confirm}</button>
+          <button type="button" onClick={confirm} disabled={!passed || !agreed || save.saving || Boolean(save.saved && !editing)} className="btn-primary disabled:opacity-40">
+            {save.saving ? t.saving : editing ? t.confirmUpdate : t.confirm}
+          </button>
           {save.saved && save.slug && (
             <span className="text-sm text-emerald-300">
-              {t.saved} · <Link href={localePath(lang, `/skills/${save.slug}`)} className="link-accent">{t.viewCard}</Link>
+              {save.updated ? t.updated : t.saved} ·{" "}
+              <Link href={localePath(lang, `/skills/${save.slug}`)} className="link-accent">
+                {t.viewCard}
+              </Link>
+              {" · "}
+              <Link href={localePath(lang, `/create/${save.slug}`)} className="link-accent">
+                {t.manageCard}
+              </Link>
             </span>
           )}
-          {save.demo && <span className="text-sm text-amber-300">{t.savedDemo}</span>}
-          {save.error && <span role="alert" className="text-sm text-red-400">{save.error}</span>}
+          {save.demo && <span className="text-sm text-amber-300">{t.savedOffline}</span>}
+          {save.error && (
+            <span role="alert" className="text-sm text-red-400">
+              {save.error}
+            </span>
+          )}
         </div>
-      </Step>
+        {save.creatorKey && (
+          <div className="flex flex-col gap-2 rounded-md border border-amber-400/30 bg-amber-400/5 p-3 text-xs" data-testid="creator-key-issued">
+            <p className="text-amber-200">{t.creatorKeyIssued}</p>
+            <div className="flex gap-2">
+              <code className="min-w-0 flex-1 truncate rounded bg-zinc-900 px-2 py-1">{save.creatorKey}</code>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(save.creatorKey!);
+                  setCreatorKeyCopied(true);
+                }}
+                className="link-accent"
+              >
+                {creatorKeyCopied ? t.creatorKeyCopied : t.creatorKeyCopy}
+              </button>
+            </div>
+          </div>
+        )}
+      </FormSection>
     </div>
   );
 }

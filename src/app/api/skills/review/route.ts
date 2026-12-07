@@ -1,3 +1,4 @@
+import { defaultLocale, getDictionary, isLocale } from "@/i18n";
 import { reviewSkill } from "@/lib/review";
 
 export async function POST(request: Request) {
@@ -5,8 +6,16 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return Response.json({ ok: false, stage: "validation", issues: [{ path: "(root)", message: "body ต้องเป็น JSON" }] }, { status: 400 });
+    const locale = defaultLocale;
+    return Response.json(
+      { ok: false, stage: "validation", issues: [{ path: "(root)", message: getDictionary(locale).create.reviewBodyInvalid }] },
+      { status: 400 },
+    );
   }
-  const result = await reviewSkill(body);
+  const locale =
+    body && typeof body === "object" && "locale" in body && typeof (body as { locale?: unknown }).locale === "string" && isLocale((body as { locale: string }).locale)
+      ? (body as { locale: "th" | "en" }).locale
+      : defaultLocale;
+  const result = await reviewSkill(body, { locale });
   return Response.json(result, { status: result.ok ? 200 : 422 });
 }

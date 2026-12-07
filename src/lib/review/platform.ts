@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schemaFields } from "@/lib/runs/json-schema";
 
 const clip = (max: number) => z.string().transform((s) => s.trim().slice(0, max));
 const list = z.array(clip(300)).transform((a) => a.filter(Boolean).slice(0, 8));
@@ -12,13 +13,11 @@ export type PlatformNotes = z.infer<typeof platformNotesSchema> & { mode: "live"
 type Schema = Record<string, unknown>;
 type Source = { name: string; model: string; inputSchema: Schema; outputSchema: Schema; workflowSteps?: string[] };
 
-const fieldsOf = (s: Schema) => Object.keys((s.properties as Schema | undefined) ?? {});
-
 // Deterministic notes used when the system AI is not configured or did not return notes.
 export function simulatedPlatformNotes(s: Source): PlatformNotes {
-  const inputs = fieldsOf(s.inputSchema).join(", ") || "-";
+  const inputs = schemaFields(s.inputSchema).join(", ") || "-";
   const required = ((s.inputSchema.required as string[] | undefined) ?? []).join(", ") || "-";
-  const outputs = fieldsOf(s.outputSchema).join(", ") || "-";
+  const outputs = schemaFields(s.outputSchema).join(", ") || "-";
   const steps = s.workflowSteps?.length ?? 0;
   return {
     mode: "simulated",

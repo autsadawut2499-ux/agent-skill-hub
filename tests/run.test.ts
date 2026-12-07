@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getDemoRunnable } from "../src/lib/demo/skills";
+import { getFixtureRunnable } from "./fixtures/demo-skills";
 import { executeSkill, type RunEvent } from "../src/lib/runs/execute";
 import { exampleFromSchema, validateAgainstSchema } from "../src/lib/runs/json-schema";
 import { allowRun } from "../src/lib/runs/rate-limit";
@@ -16,7 +16,7 @@ async function collect(gen: AsyncGenerator<RunEvent>) {
 describe("json schema helpers", () => {
   it("builds examples that satisfy the schema", () => {
     for (const slug of ["text-summary", "invoice-extractor", "review-sentiment"]) {
-      const skill = getDemoRunnable(slug)!;
+      const skill = getFixtureRunnable(slug)!;
       for (const schema of [skill.card.inputSchema, skill.card.outputSchema]) {
         assert.deepEqual(validateAgainstSchema(schema, exampleFromSchema(schema, "hello")), { ok: true });
       }
@@ -24,7 +24,7 @@ describe("json schema helpers", () => {
   });
 
   it("reports input issues", () => {
-    const skill = getDemoRunnable("text-summary")!;
+    const skill = getFixtureRunnable("text-summary")!;
     const result = validateAgainstSchema(skill.card.inputSchema, { text: 5 });
     assert.equal(result.ok, false);
   });
@@ -32,7 +32,7 @@ describe("json schema helpers", () => {
 
 describe("executeSkill", () => {
   it("streams a simulated run without a creator key", async () => {
-    const skill = getDemoRunnable("review-sentiment")!;
+    const skill = getFixtureRunnable("review-sentiment")!;
     const events = await collect(executeSkill(skill, { review: "Great food", language: "en" }, { locale: "en" }));
     assert.deepEqual(events[0], { type: "start", mode: "simulated", model: skill.card.model });
     const deltas = events.filter((e) => e.type === "delta");
@@ -46,7 +46,7 @@ describe("executeSkill", () => {
   });
 
   it("runs live with the creator key and validates output", async () => {
-    const skill = { ...getDemoRunnable("review-sentiment")!, aiKey: "sk-creator-secret" };
+    const skill = { ...getFixtureRunnable("review-sentiment")!, aiKey: "sk-creator-secret" };
     let auth = "";
     const answer = JSON.stringify({ summary: "ok", data: { sentiment: "positive", score: 0.9, reasons: ["tasty"] } });
     const fetchImpl = (async (_url: string, init: RequestInit) => {
@@ -63,7 +63,7 @@ describe("executeSkill", () => {
   });
 
   it("reports an error when live output breaks the schema, without leaking the key", async () => {
-    const skill = { ...getDemoRunnable("review-sentiment")!, aiKey: "sk-creator-secret" };
+    const skill = { ...getFixtureRunnable("review-sentiment")!, aiKey: "sk-creator-secret" };
     const fetchImpl = (async () => new Response("bad", { status: 401, statusText: "sk-creator-secret" })) as unknown as typeof fetch;
     const events = await collect(executeSkill(skill, { review: "x", language: "th" }, { locale: "th", fetchImpl }));
     const last = events.at(-1)!;
@@ -72,7 +72,7 @@ describe("executeSkill", () => {
   });
 });
 
-describe("POST /api/skills/[slug]/run (demo mode)", () => {
+describe("POST /api/skills/[slug]/run without a database", () => {
   const call = (slug: string, body: unknown) =>
     runRoute(
       new NextRequest(`http://localhost/api/skills/${slug}/run`, {
@@ -83,21 +83,10 @@ describe("POST /api/skills/[slug]/run (demo mode)", () => {
       { params: Promise.resolve({ slug }) },
     );
 
-  it("streams NDJSON events ending in a result", async () => {
+  it("does not invent demo skills when the database is offline", async () => {
     delete process.env.DATABASE_URL;
-    const res = await call("text-summary", { input: { text: "สวัสดีครับ", maxBullets: 2 }, locale: "th" });
-    assert.equal(res.status, 200);
-    assert.equal(res.headers.get("x-data-source"), "demo");
-    const events = (await res.text()).trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
-    const last = events.at(-1)!;
-    assert.equal(last.type, "result");
-    if (last.type === "result") assert.match(last.summary, /ผลจำลอง/);
-  });
-
-  it("rejects bad input, unknown skills and bad bodies", async () => {
-    assert.equal((await call("text-summary", { input: { maxBullets: 2 } })).status, 422);
+    assert.equal((await call("text-summary", { input: { text: "สวัสดีครับ", maxBullets: 2 }, locale: "th" })).status, 404);
     assert.equal((await call("nope", { input: {} })).status, 404);
-    assert.equal((await call("text-summary", { nope: true })).status, 400);
   });
 });
 

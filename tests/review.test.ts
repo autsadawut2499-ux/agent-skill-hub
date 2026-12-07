@@ -49,6 +49,41 @@ test("falls back to simulated mode when the system AI fails", async () => {
   assert.ok(result.findings.some((f) => f.field === "(review)"));
 });
 
+test("warns when instructions conflict", async () => {
+  const result = await reviewSkill(
+    {
+      ...validSkill,
+      prompt: `${validSkill.prompt} Always include every vendor. Never include any vendor.`,
+    },
+    { ai: null },
+  );
+  assert.ok(result.ok);
+  assert.equal(result.verdict, "revise");
+  assert.ok(result.findings.some((f) => f.field === "prompt" && /ขัดแย้ง|conflict/i.test(f.message)));
+});
+
+test("warns when external retrieval is needed but Service Connectors are missing", async () => {
+  const result = await reviewSkill(
+    {
+      ...validSkill,
+      prompt: "Search https://kompass.com and Thomasnet for SME suppliers matching the query, then rank them.",
+      workflowSteps: ["Fetch live company data from Kompass", "Export JSON"],
+      serviceConnectorUrls: [],
+    },
+    { ai: null },
+  );
+  assert.ok(result.ok);
+  assert.equal(result.verdict, "revise");
+  assert.ok(result.findings.some((f) => f.field === "serviceConnectors"));
+});
+
+test("does not require Service Connectors for local-only skills", async () => {
+  const result = await reviewSkill({ ...validSkill, serviceConnectorUrls: [] }, { ai: null });
+  assert.ok(result.ok);
+  assert.equal(result.verdict, "approve");
+  assert.ok(!result.findings.some((f) => f.field === "serviceConnectors"));
+});
+
 test("system AI platform notes are kept (TH + EN) and fall back to simulated notes", async () => {
   const notes = { summary: "ok", compatibility: ["MCP"], requirements: ["text"], limitations: ["single run"] };
   const fetchImpl = (async () => {

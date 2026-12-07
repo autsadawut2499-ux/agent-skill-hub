@@ -1,4 +1,6 @@
 import "server-only";
+import { defaultLocale, getDictionary, isLocale, type Locale } from "@/i18n";
+import { fill } from "@/lib/i18n/format";
 import { skillWriteSchema, toFieldIssues, type SkillDraft } from "@/lib/skills/validation";
 import { simulatedPlatformNotes } from "./platform";
 import { ruleFindings } from "./rules";
@@ -16,10 +18,19 @@ function verdictFrom(findings: ReviewFinding[]): ReviewVerdict {
 const SEVERITY_RANK = { error: 0, warning: 1, info: 2 } as const;
 const VERDICT_RANK = { reject: 0, revise: 1, approve: 2 } as const;
 
-function simulatedSummary(verdict: ReviewVerdict, count: number): string {
-  const head = "โหมดจำลอง (ยังไม่ได้ตั้งค่า SYSTEM_AI_API_KEY): ตรวจด้วยกฎพื้นฐานเท่านั้น";
-  if (verdict === "approve") return `${head} ไม่พบปัญหา`;
-  return `${head} พบ ${count} ประเด็นที่ควรแก้`;
+function simulatedSummary(locale: Locale, verdict: ReviewVerdict, count: number): string {
+  const t = getDictionary(locale).create;
+  const head = t.reviewSimulatedHead;
+  if (verdict === "approve") return fill(t.reviewSimulatedOk, { head });
+  return fill(t.reviewSimulatedIssues, { head, count });
+}
+
+function pickLocale(input: unknown): Locale {
+  if (input && typeof input === "object" && "locale" in input) {
+    const value = (input as { locale?: unknown }).locale;
+    if (typeof value === "string" && isLocale(value)) return value;
+  }
+  return defaultLocale;
 }
 
 /**
@@ -28,15 +39,25 @@ function simulatedSummary(verdict: ReviewVerdict, count: number): string {
  */
 export async function reviewSkill(
   input: unknown,
-  options: { ai?: SystemAiConfig | null; fetchImpl?: typeof fetch } = {},
+  options: { ai?: SystemAiConfig | null; fetchImpl?: typeof fetch; locale?: Locale } = {},
 ): Promise<ReviewResult> {
-  const parsed = skillWriteSchema.safeParse(input);
+  const locale = options.locale ?? pickLocale(input);
+  const payload =
+    input && typeof input === "object" && !Array.isArray(input)
+      ? (() => {
+          const { locale: _locale, ...rest } = input as Record<string, unknown>;
+          return rest;
+        })()
+      : input;
+
+  const parsed = skillWriteSchema.safeParse(payload);
   if (!parsed.success) return { ok: false, stage: "validation", issues: toFieldIssues(parsed.error) };
 
   const draft: SkillDraft = { ...parsed.data };
   delete (draft as { aiApiKey?: string }).aiApiKey;
-  const rules = ruleFindings(draft);
+  const rules = ruleFindings(draft, locale);
   const ai = options.ai === undefined ? systemAiConfig() : options.ai;
+  const t = getDictionary(locale).create;
 
   if (ai) {
     try {
@@ -50,12 +71,21 @@ export async function reviewSkill(
       rules.push({
         severity: "info",
         field: "(review)",
-        message: `ตรวจด้วย AI ไม่สำเร็จ (${error instanceof Error ? error.message : "unknown error"}) จึงใช้โหมดจำลองแทน`,
+        message: fill(t.reviewAiFallback, { detail: error instanceof Error ? error.message : "unknown error" }),
       });
     }
   }
 
   const verdict = verdictFrom(rules);
   const problems = rules.filter((f) => f.severity !== "info").length;
-  return { ok: true, stage: "review", mode: "simulated", verdict, summary: simulatedSummary(verdict, problems), findings: rules, draft, platformNotes: simulatedPlatformNotes(draft) };
+  return {
+    ok: true,
+    stage: "review",
+    mode: "simulated",
+    verdict,
+    summary: simulatedSummary(locale, verdict, problems),
+    findings: rules,
+    draft,
+    platformNotes: simulatedPlatformNotes(draft),
+  };
 }

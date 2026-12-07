@@ -29,6 +29,41 @@
       "when": 1796554929956,
       "tag": "0003_multi_user_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796800000000,
+      "tag": "0004_creator_runtime_configs",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796800001000,
+      "tag": "0005_creator_runtime_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796800002000,
+      "tag": "0006_service_connectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796800003000,
+      "tag": "0007_skill_connector_urls",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796800004000,
+      "tag": "0008_site_settings",
+      "breakpoints": true
     }
   ]
 }

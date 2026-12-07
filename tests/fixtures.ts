@@ -5,6 +5,7 @@ export const validSkill = {
   prompt: "อ่าน invoiceText แล้วสรุปยอดรวม วันครบกำหนด และผู้ขาย ตอบตาม output schema",
   provider: "openai",
   model: "gpt-4o-mini",
+  serviceConnectorUrls: [],
   inputSchema: {
     type: "object",
     required: ["invoiceText"],

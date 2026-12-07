@@ -31,6 +31,8 @@ test("rejects bad slug, non-object schema, required field missing from propertie
 test("requires https provider base URL", () => {
   assert.equal(skillWriteSchema.safeParse({ ...validSkill, providerBaseUrl: "http://x.test" }).success, false);
   assert.equal(skillWriteSchema.safeParse({ ...validSkill, providerBaseUrl: "" }).success, true);
+  assert.equal(skillWriteSchema.safeParse({ ...validSkill, serviceConnectorUrls: [] }).success, true);
+  assert.equal(skillWriteSchema.safeParse({ ...validSkill, serviceConnectorUrls: ["http://insecure.example"] }).success, false);
 });
 
 test("update schema is partial", () => {

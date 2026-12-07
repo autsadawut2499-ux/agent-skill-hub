@@ -9,7 +9,7 @@ import * as schema from "./schema";
 // Neon HTTP (production) and node-postgres (local) share this query API.
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
-// Without DATABASE_URL the app runs in demo mode on seeded data (see lib/skills/store.ts).
+// Without DATABASE_URL the app cannot list published cards (no demo/sample fallback).
 export function isDbConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim());
 }

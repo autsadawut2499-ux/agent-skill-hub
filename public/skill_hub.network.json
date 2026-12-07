@@ -3,9 +3,9 @@
     "description": "Find agent skill cards on Agent Skill Hub, read their input and output JSON, and learn how an external agent connects to them.",
     "sample_queries": [
       "Which agent skills are published on this hub?",
-      "What JSON input does the skill with slug invoice-summary need, and what does it return?",
+      "What JSON input does a published skill need, and what does it return?",
       "How does my agent call a skill's endpoint, and which header must it send?",
-      "Run the text-summary skill on this paragraph for me."
+      "How do I request a connection key and chat with a creator's AI?"
     ]
   },
   "llm_config": {

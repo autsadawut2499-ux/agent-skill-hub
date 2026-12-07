@@ -1,20 +1,31 @@
+/**
+ * Test-only runnable fixtures for schema / executeSkill unit tests.
+ * Never imported by app, API, or store code.
+ */
 import { simulatedPlatformNotes } from "@/lib/review/platform";
 import { endpointPathFor } from "@/lib/skills/validation";
 import type { RunnableSkill, SkillCard } from "@/lib/skills/types";
 
-type DemoSkill = Omit<SkillCard, "endpointPath" | "liveReady" | "sampleInput" | "platformNotes"> & { prompt: string; sampleInput: Record<string, unknown> };
+type FixtureSkill = Omit<SkillCard, "endpointPath" | "liveReady" | "sampleInput" | "platformNotes"> & {
+  prompt: string;
+  sampleInput: Record<string, unknown>;
+};
 
-const DEMO_SKILLS: DemoSkill[] = [
+const FIXTURE_SKILLS: FixtureSkill[] = [
   {
     slug: "text-summary",
     name: "Text summary / สรุปข้อความ",
-    description: "Summarizes Thai or English text into short bullet points. สรุปข้อความภาษาไทยหรืออังกฤษเป็นข้อสั้นๆ",
-    organization: "Skill Hub Demo",
+    description: "Summarizes Thai or English text into short bullet points.",
+    organization: "Test Fixtures",
     provider: "openai",
     model: "gpt-4o-mini",
     publishedAt: "2026-12-01T00:00:00.000Z",
     workflowSteps: ["Detect the language of the text", "Pick the most important points", "Write at most maxBullets short bullets in that language"],
-    sampleInput: { text: "Next.js 16 adds a proxy file, faster builds and new caching APIs. Teams should test upgrades on a branch first.", maxBullets: 3 },
+    serviceConnectorUrls: [],
+    sampleInput: {
+      text: "Next.js 16 adds a proxy file, faster builds and new caching APIs. Teams should test upgrades on a branch first.",
+      maxBullets: 3,
+    },
     prompt: "Summarize {{text}} into at most {{maxBullets}} short bullet points in the same language as the text.",
     inputSchema: {
       type: "object",
@@ -37,14 +48,18 @@ const DEMO_SKILLS: DemoSkill[] = [
   {
     slug: "invoice-extractor",
     name: "Invoice extractor / ดึงข้อมูลใบแจ้งหนี้",
-    description: "Extracts vendor, total, currency and due date from invoice text. ดึงผู้ขาย ยอดรวม สกุลเงิน และวันครบกำหนดจากข้อความใบแจ้งหนี้",
-    organization: "Skill Hub Demo",
+    description: "Extracts vendor, total, currency and due date from invoice text.",
+    organization: "Test Fixtures",
     provider: "openai",
     model: "gpt-4o-mini",
     publishedAt: "2026-12-02T00:00:00.000Z",
     workflowSteps: ["Find the vendor name", "Read the total amount and ISO currency", "Convert the due date to YYYY-MM-DD"],
-    sampleInput: { invoiceText: "ACME Co., Ltd. Invoice #1042. Total due: 12,500.00 THB. Payment due 15 Jan 2027." },
-    prompt: "Read the invoice in {{invoiceText}} and extract the vendor name, the total amount as a number, the ISO currency code and the due date (YYYY-MM-DD).",
+    serviceConnectorUrls: [],
+    sampleInput: {
+      invoiceText: "ACME Co., Ltd. Invoice #1042. Total due: 12,500.00 THB. Payment due 15 Jan 2027.",
+    },
+    prompt:
+      "Read the invoice in {{invoiceText}} and extract the vendor name, the total amount as a number, the ISO currency code and the due date (YYYY-MM-DD).",
     inputSchema: {
       type: "object",
       required: ["invoiceText"],
@@ -67,12 +82,17 @@ const DEMO_SKILLS: DemoSkill[] = [
   {
     slug: "review-sentiment",
     name: "Review sentiment / วิเคราะห์ความรู้สึกรีวิว",
-    description: "Classifies a customer review as positive, neutral or negative with reasons. จำแนกรีวิวลูกค้าเป็นบวก กลาง หรือลบ พร้อมเหตุผล",
-    organization: "Skill Hub Demo",
+    description: "Classifies a customer review as positive, neutral or negative with reasons.",
+    organization: "Test Fixtures",
     provider: "openai",
     model: "gpt-4o-mini",
     publishedAt: "2026-12-03T00:00:00.000Z",
-    workflowSteps: ["Read the customer review", "Classify it as positive, neutral or negative with a score", "Give up to 3 short reasons in the requested language"],
+    workflowSteps: [
+      "Read the customer review",
+      "Classify it as positive, neutral or negative with a score",
+      "Give up to 3 short reasons in the requested language",
+    ],
+    serviceConnectorUrls: [],
     sampleInput: { review: "อาหารอร่อย แต่รอนานเกือบชั่วโมง", language: "th" },
     prompt: "Classify the sentiment of {{review}}. Answer the reasons in {{language}}.",
     inputSchema: {
@@ -96,25 +116,20 @@ const DEMO_SKILLS: DemoSkill[] = [
   },
 ];
 
-function toCard({ prompt: _prompt, ...skill }: DemoSkill): SkillCard {
+function toCard({ prompt: _prompt, ...skill }: FixtureSkill): SkillCard {
   void _prompt;
-  return { ...skill, endpointPath: endpointPathFor(skill.slug), liveReady: false, platformNotes: simulatedPlatformNotes(skill) };
+  return {
+    ...skill,
+    endpointPath: endpointPathFor(skill.slug),
+    liveReady: false,
+    platformNotes: simulatedPlatformNotes(skill),
+  };
 }
 
-export function listDemoSkills(query?: string): SkillCard[] {
-  const q = query?.toLowerCase();
-  return DEMO_SKILLS.filter(
-    (s) => !q || [s.name, s.description, s.organization].some((v) => v.toLowerCase().includes(q)),
-  ).map(toCard);
-}
-
-export function getDemoSkill(slug: string): SkillCard | null {
-  const skill = DEMO_SKILLS.find((s) => s.slug === slug);
-  return skill ? toCard(skill) : null;
-}
-
-// Demo skills have no creator key, so they always run in simulated mode.
-export function getDemoRunnable(slug: string): RunnableSkill | null {
-  const skill = DEMO_SKILLS.find((s) => s.slug === slug);
-  return skill ? { card: toCard(skill), skillId: null, prompt: skill.prompt, providerBaseUrl: null, aiKey: null } : null;
+/** Fixture skills have no creator key, so they always run in simulated mode. */
+export function getFixtureRunnable(slug: string): RunnableSkill | null {
+  const skill = FIXTURE_SKILLS.find((s) => s.slug === slug);
+  return skill
+    ? { card: toCard(skill), skillId: null, prompt: skill.prompt, providerBaseUrl: null, aiKey: null }
+    : null;
 }

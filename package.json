@@ -13,7 +13,10 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:smoke": "tsx scripts/db-smoke.ts",
-    "db:seed": "tsx scripts/db-seed.ts",
+    "db:purge-demo": "tsx scripts/db-seed.ts --purge-demo",
+    "retrieval:smoke": "tsx --conditions=react-server scripts/retrieval-smoke.ts",
+    "retrieval:sme-connectors": "tsx --conditions=react-server scripts/sme-from-connectors-smoke.ts",
+    "ask-ai:sync": "tsx --conditions=react-server scripts/sync-ask-ai-prompt.ts",
     "test": "tsx --conditions=react-server --test tests/*.test.ts"
   },
   "dependencies": {

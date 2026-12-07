@@ -46,7 +46,7 @@ export async function createSkill(owner: { userId: string; organizationId: strin
   return toOwnerView(row);
 }
 
-export async function updateSkill(slug: string, ownerId: string, patch: SkillUpdate) {
+export async function updateSkill(slug: string, ownerId: string, patch: SkillUpdate, platformNotes?: PlatformNotes) {
   const db = getDb();
   const [current] = await db.select().from(skills).where(and(eq(skills.slug, slug), eq(skills.ownerId, ownerId))).limit(1);
   if (!current) return null;
@@ -58,6 +58,7 @@ export async function updateSkill(slug: string, ownerId: string, patch: SkillUpd
       ...fields,
       endpointPath: endpointPathFor(nextSlug),
       publishedAt: fields.status === "published" ? (current.publishedAt ?? new Date()) : fields.status === "draft" ? null : current.publishedAt,
+      ...(platformNotes ? { platformNotes } : {}),
       ...(clearAiApiKey ? { aiApiKeyCiphertext: null, aiApiKeyHint: null } : aiKeyColumns(current.id, aiApiKey)),
     })
     .where(eq(skills.id, current.id))
@@ -156,6 +157,7 @@ export async function listCreatorSkills(userId: string) {
       organization: organizations.name,
       status: skills.status,
       publishedAt: skills.publishedAt,
+      serviceConnectorUrls: skills.serviceConnectorUrls,
       connections: sql<number>`(select count(*)::int from ${skillConnections} where ${skillConnections.skillId} = ${skills.id})`,
       runs: sql<number>`(select count(*)::int from ${skillRuns} where ${skillRuns.skillId} = ${skills.id})`,
       lastConnectedAt: sql<string | null>`(select max(coalesce(${skillConnections.lastUsedAt}, ${skillConnections.createdAt})) from ${skillConnections} where ${skillConnections.skillId} = ${skills.id})`,
@@ -164,6 +166,29 @@ export async function listCreatorSkills(userId: string) {
     .innerJoin(organizations, eq(organizations.id, skills.organizationId))
     .where(eq(skills.ownerId, userId))
     .orderBy(desc(skills.createdAt));
+}
+
+// Owner-only detail: secret-free skill view, named connections (hint only) and run count.
+export async function getOwnedSkillDetail(slug: string, ownerId: string) {
+  const skill = await getSkillForOwner(slug, ownerId);
+  if (!skill) return null;
+  const db = getDb();
+  const [[org], connections, [stats]] = await Promise.all([
+    db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, skill.organizationId)).limit(1),
+    db
+      .select({
+        id: skillConnections.id,
+        keyHint: skillConnections.keyHint,
+        clientName: skillConnections.clientName,
+        lastUsedAt: skillConnections.lastUsedAt,
+        createdAt: skillConnections.createdAt,
+      })
+      .from(skillConnections)
+      .where(eq(skillConnections.skillId, skill.id))
+      .orderBy(desc(skillConnections.createdAt)),
+    db.select({ runs: sql<number>`count(*)::int` }).from(skillRuns).where(eq(skillRuns.skillId, skill.id)),
+  ]);
+  return { skill, organization: org?.name ?? "", connections, runs: stats?.runs ?? 0 };
 }
 
 // Issues a customer connection key for a skill; only its hash and last 4 characters are stored.

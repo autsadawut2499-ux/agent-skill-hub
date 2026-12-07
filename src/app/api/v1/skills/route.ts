@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { defaultLocale } from "@/i18n/config";
 import { listSkillCards } from "@/lib/skills/store";
 
 export async function GET(request: NextRequest) {
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
       runMode: s.liveReady ? "live" : "simulated",
       endpointPath: s.endpointPath,
       endpoint: new URL(s.endpointPath, origin).href,
-      page: new URL(`/th/skills/${s.slug}`, origin).href,
+      page: new URL(`/${defaultLocale}/skills/${s.slug}`, origin).href,
       pageEn: new URL(`/en/skills/${s.slug}`, origin).href,
     })),
   });

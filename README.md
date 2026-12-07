@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Agent Skill Hub
 
-## Getting Started
+Next.js marketplace for publishing AI agent skill cards, connecting with hashed keys, and running live invocations against creator or system AI — **real database data only** (no demo/sample skill cards).
 
-First, run the development server:
+## Prerequisites
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Create a PostgreSQL database (Neon / Supabase / etc.) and set `DATABASE_URL`.
+2. Copy `.env.example` → `.env.local` and fill secrets (`AI_KEY_ENCRYPTION_SECRET`, optional `SYSTEM_AI_*`, retrieval keys).
+3. Run migrations: `npm run db:migrate` (or `npm run db:push` in development).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Scripts
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Local development server |
+| `npm run build` / `npm start` | Production build & serve |
+| `npm test` | Unit / API tests |
+| `npm run lint` | ESLint |
+| `npm run db:migrate` | Apply Drizzle migrations |
+| `npm run db:purge-demo` | Remove legacy demo seed rows if present |
+| `npm run agent:build` | Rebuild `public/skill_hub.network.json` from `agent/skill_hub.hocon` |
+| `npm run retrieval:smoke` | Smoke-test live retrieval adapters |
+| `npm run ask-ai:sync` | Sync Ask AI system prompt into `site_settings` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Architecture (high level)
 
-## Learn More
+- `src/lib/skills/store.ts` — published read/run/connect (empty when DB unavailable)
+- `src/lib/skills/repository.ts` — creator ownership, connections, runs
+- `src/lib/skills/runtime-config.ts` — create-flow workspace + live test execution
+- `src/lib/retrieval/` — live web/SME retrieval (DB connectors first, then env)
+- `src/lib/review/` — publish-time validation
+- `tests/fixtures/` — test-only skill/runtime fixtures (never served by the app)
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Connect the GitHub repository to [Vercel](https://vercel.com), set the same env vars as `.env.example`, and deploy the `main` branch.

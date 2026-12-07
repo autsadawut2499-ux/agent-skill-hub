@@ -72,6 +72,16 @@ export const skillDraftSchema = z.object({
   outputSchema: objectJsonSchema,
   status: skillStatusSchema.default("draft"),
   workflowSteps: z.array(z.string().trim().min(1).max(1000)).max(20).default([]),
+  serviceConnectorUrls: z
+    .array(
+      z
+        .string()
+        .trim()
+        .url({ protocol: /^https$/, error: "Service Connector ต้องเป็นลิงก์ https" })
+        .max(2048),
+    )
+    .max(20)
+    .default([]),
   sampleInput: z.record(z.string(), z.unknown()).optional(),
 });
 

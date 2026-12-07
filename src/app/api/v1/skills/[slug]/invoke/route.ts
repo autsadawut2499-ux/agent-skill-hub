@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { isLocale } from "@/i18n";
 import { readBearerToken } from "@/lib/crypto/agent-key";
+import { resolveServiceCredentials } from "@/lib/retrieval/resolve-credentials";
 import { executeSkill, type RunEvent } from "@/lib/runs/execute";
 import { validateAgainstSchema } from "@/lib/runs/json-schema";
 import { allowRun } from "@/lib/runs/rate-limit";
@@ -33,8 +34,17 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/v1/skil
   if (!check.ok) return Response.json({ error: "invalid_input", issues: check.issues }, { status: 422 });
 
   const lang = request.nextUrl.searchParams.get("locale") ?? "en";
+  const envCredentials = resolveServiceCredentials([], { ownerId: "public", workspaceKey: slug, decrypt: false });
   let last: RunEvent | undefined;
-  for await (const event of executeSkill(runnable, input as Record<string, unknown>, { locale: isLocale(lang) ? lang : "en", signal: request.signal })) last = event;
+  for await (const event of executeSkill(runnable, input as Record<string, unknown>, {
+    locale: isLocale(lang) ? lang : "en",
+    signal: request.signal,
+    retrievalCredentials: {
+      ...envCredentials,
+      connectorUrls: runnable.card.serviceConnectorUrls ?? [],
+    },
+  }))
+    last = event;
   if (!last || (last.type !== "result" && last.type !== "error")) return Response.json({ error: "run_failed" }, { status: 502 });
   if (runnable.skillId) {
     await saveRun({

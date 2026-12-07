@@ -3,17 +3,19 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { POST as createRoute } from "../src/app/api/skills/route";
 import { POST as testRoute } from "../src/app/api/skills/test/route";
-import { buildDraft, inferSchema, type CreatorForm } from "../src/lib/skills/creator";
+import { buildDraft, inferSchema, JSON_EXPORT_STEP, parseCapabilityJson, withJsonExportStep, type CreatorForm } from "../src/lib/skills/creator";
 
 const form: CreatorForm = {
   organization: "Dechasawat Group",
-  name: "Meeting Notes Summarizer",
+  nameLocal: "Meeting Notes Summarizer",
+  nameEn: "",
   slug: "meeting-notes-summarizer",
   description: "Summarizes meeting notes into action items.",
   inputJson: '{"text":"Ship beta Friday","maxItems":3}',
   steps: ["Read the notes", "", "List action items with owners"],
   provider: "gemini",
   model: "gemini-3-flash-preview",
+  providerBaseUrl: "",
 };
 
 const post = (url: string, body: unknown) =>
@@ -28,10 +30,25 @@ describe("creator flow helpers", () => {
     });
   });
 
+  it("parses plain sample input or wrapped capability JSON", () => {
+    assert.deepEqual(parseCapabilityJson('{"text":"hi"}')?.sampleInput, { text: "hi" });
+    const wrapped = parseCapabilityJson(JSON.stringify({ sampleInput: { text: "x" }, workflowSteps: ["A", ""], description: "d", provider: "gemini" }));
+    assert.deepEqual(wrapped?.sampleInput, { text: "x" });
+    assert.deepEqual(wrapped?.workflowSteps, ["A"]);
+    assert.equal(wrapped?.description, "d");
+  });
+
+  it("always appends a JSON export step to the workflow", () => {
+    assert.deepEqual(withJsonExportStep(["Read the notes", "List action items"]), ["Read the notes", "List action items", JSON_EXPORT_STEP]);
+    assert.deepEqual(withJsonExportStep(["A", JSON_EXPORT_STEP]), ["A", JSON_EXPORT_STEP]);
+  });
+
   it("builds a draft with ordered, non-empty workflow steps", () => {
     const draft = buildDraft(form, null)!;
-    assert.match(draft.prompt, /Input fields: text, maxItems\./);
-    assert.match(draft.prompt, /1\. Read the notes\n2\. List action items with owners$/);
+    assert.equal(draft.name, "Meeting Notes Summarizer");
+    assert.match(draft.prompt, /Accepted input fields: text, maxItems\./);
+    assert.match(draft.prompt, /1\. Read the notes\n2\. List action items with owners\n3\. Export the final result as a JSON file/);
+    assert.equal(draft.workflowSteps.at(-1), JSON_EXPORT_STEP);
     assert.equal(buildDraft({ ...form, inputJson: "[1]" }, null), null);
   });
 });
@@ -47,22 +64,26 @@ describe("creator API without a database", () => {
     for (const k of keys) if (saved[k] !== undefined) process.env[k] = saved[k];
   });
 
-  it("streams a simulated test run of a draft", async () => {
-    const draft = buildDraft(form, null)!;
-    const res = await testRoute(post("/api/skills/test", { draft, input: { text: "x", maxItems: 2 }, locale: "en" }));
-    const events = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
-    assert.equal(events[0].mode, "simulated");
-    assert.equal(events.at(-1).type, "result");
+  it("refuses draft tests without a database (live-only, no simulated fallback)", async () => {
+    const res = await testRoute(post("/api/skills/test", { locale: "en" }));
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, "database_required");
   });
 
-  it("rejects providers outside the allowed list", async () => {
-    const draft = { ...buildDraft(form, null)!, provider: "evil" };
-    assert.equal((await testRoute(post("/api/skills/test", { draft, input: { text: "x", maxItems: 2 } }))).status, 400);
+  it("rejects invalid test bodies", async () => {
+    assert.equal((await testRoute(post("/api/skills/test", { locale: "xx" }))).status, 400);
   });
 
-  it("passes review but does not save in demo mode", async () => {
+  it("passes review but does not save when the database is unavailable", async () => {
     const draft = buildDraft(form, inferSchema({ items: ["a"] }))!;
-    const res = await createRoute(post("/api/skills", { ...draft, organization: form.organization, aiApiKey: "sk-test-1234567890" }));
+    const res = await createRoute(
+      post("/api/skills", {
+        ...draft,
+        organization: form.organization,
+        aiApiKey: "sk-test-1234567890",
+        serviceConnectorUrls: ["https://example.com/connector"],
+      }),
+    );
     const body = await res.json();
     assert.equal(res.status, 200);
     assert.equal(body.saved, false);

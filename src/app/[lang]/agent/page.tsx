@@ -3,7 +3,7 @@ import { AgentMount } from "@/components/AgentMount";
 import { getDictionary } from "@/i18n";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/agent">): Promise<Metadata> {
-  return { title: getDictionary((await params).lang).nav.agent };
+  return { title: getDictionary((await params).lang).agent.title };
 }
 
 export default async function AgentPage({ params }: PageProps<"/[lang]/agent">) {
