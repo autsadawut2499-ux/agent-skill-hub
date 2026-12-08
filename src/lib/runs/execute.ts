@@ -8,6 +8,7 @@ import {
 } from "@/lib/retrieval";
 import type { RunnableSkill } from "@/lib/skills/types";
 import { exampleFromSchema, schemaFields, validateAgainstSchema } from "./json-schema";
+import { parseModelJson } from "./parse-model-json";
 import { fetchWithRetry, providerBaseUrl, sleep } from "./provider";
 
 function runErrors(locale: Locale) {
@@ -192,9 +193,13 @@ function streamChat(
 
 function parseResult(text: string, skill: RunnableSkill, locale: Locale): RunResult {
   const errors = runErrors(locale);
-  const cleaned = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
-  const parsed = JSON.parse(cleaned) as Partial<RunResult>;
-  if (typeof parsed.summary !== "string" || !parsed.data || typeof parsed.data !== "object") {
+  let parsed: Partial<RunResult>;
+  try {
+    parsed = parseModelJson(text) as Partial<RunResult>;
+  } catch {
+    throw new Error(errors.badModelJson);
+  }
+  if (typeof parsed.summary !== "string" || !parsed.data || typeof parsed.data !== "object" || Array.isArray(parsed.data)) {
     throw new Error(errors.badModelJson);
   }
   const check = validateAgainstSchema(skill.card.outputSchema, parsed.data);

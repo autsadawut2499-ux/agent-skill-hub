@@ -136,3 +136,76 @@ export function resolveServiceCredentials(
 export function connectorKeyContext(ownerId: string, workspaceKey: string, url: string, providerName: string) {
   return `connector:${ownerId}:${workspaceKey}:${url}:${providerName}`;
 }
+
+const ENV_CONNECTOR_DEFAULTS: Record<ConnectorKind, { url: string; providerName: string }> = {
+  serper: { url: "https://google.serper.dev/search", providerName: "Serper" },
+  brave: { url: "https://api.search.brave.com/res/v1/web/search", providerName: "Brave" },
+  tavily: { url: "https://api.tavily.com/search", providerName: "Tavily" },
+  crunchbase: { url: "https://api.crunchbase.com/", providerName: "Crunchbase" },
+  sme_one_id: { url: "https://oneid.sme.go.th/", providerName: "SME ONE ID" },
+};
+
+function envKeyForKind(kind: ConnectorKind, env: NodeJS.ProcessEnv): string {
+  if (kind === "serper") return env.SERPER_API_KEY?.trim() || ((env.WEB_SEARCH_PROVIDER || "").toLowerCase() === "serper" ? env.WEB_SEARCH_API_KEY?.trim() || "" : "");
+  if (kind === "brave") return env.BRAVE_SEARCH_API_KEY?.trim() || ((env.WEB_SEARCH_PROVIDER || "").toLowerCase() === "brave" ? env.WEB_SEARCH_API_KEY?.trim() || "" : "");
+  if (kind === "tavily") return env.TAVILY_API_KEY?.trim() || ((env.WEB_SEARCH_PROVIDER || "").toLowerCase() === "tavily" ? env.WEB_SEARCH_API_KEY?.trim() || "" : "");
+  if (kind === "crunchbase") return env.CRUNCHBASE_API_KEY?.trim() || "";
+  if (kind === "sme_one_id") return env.SME_ONE_ID_API_KEY?.trim() || "";
+  return "";
+}
+
+/**
+ * Owner-UI helper: build visible Service Connector rows from DB rows + published URLs + env keys.
+ * Prefers database connector secrets; fills missing keys from matching env vars; never invents fake keys.
+ */
+export function buildOwnerConnectorRows(opts: {
+  databaseRows?: { url: string; providerName: string; apiKey: string }[];
+  publishedUrls?: string[];
+  env?: NodeJS.ProcessEnv;
+}): { url: string; providerName: string; apiKey: string; source: "database" | "env" | "url" }[] {
+  const env = opts.env ?? process.env;
+  const byUrl = new Map<string, { url: string; providerName: string; apiKey: string; source: "database" | "env" | "url" }>();
+
+  for (const row of opts.databaseRows ?? []) {
+    const url = row.url.trim();
+    if (!url) continue;
+    byUrl.set(url, {
+      url,
+      providerName: row.providerName.trim() || "Connector",
+      apiKey: row.apiKey.trim(),
+      source: "database",
+    });
+  }
+
+  for (const raw of opts.publishedUrls ?? []) {
+    const url = raw.trim();
+    if (!url || byUrl.has(url)) continue;
+    const kind = classifyConnectorKind("", url);
+    const defaults = kind ? ENV_CONNECTOR_DEFAULTS[kind] : null;
+    const apiKey = kind ? envKeyForKind(kind, env) : "";
+    byUrl.set(url, {
+      url,
+      providerName: defaults?.providerName || "Connector",
+      apiKey,
+      source: apiKey ? "env" : "url",
+    });
+  }
+
+  for (const kind of Object.keys(ENV_CONNECTOR_DEFAULTS) as ConnectorKind[]) {
+    const apiKey = envKeyForKind(kind, env);
+    if (!apiKey) continue;
+    const defaults = ENV_CONNECTOR_DEFAULTS[kind];
+    const url = kind === "sme_one_id" && env.SME_ONE_ID_BASE_URL?.trim() ? env.SME_ONE_ID_BASE_URL.trim() : defaults.url;
+    const existing = [...byUrl.values()].find((row) => classifyConnectorKind(row.providerName, row.url) === kind);
+    if (existing) {
+      if (!existing.apiKey) {
+        existing.apiKey = apiKey;
+        existing.source = "env";
+      }
+      continue;
+    }
+    byUrl.set(url, { url, providerName: defaults.providerName, apiKey, source: "env" });
+  }
+
+  return [...byUrl.values()];
+}

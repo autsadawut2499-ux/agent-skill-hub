@@ -64,6 +64,13 @@
       "when": 1796800004000,
       "tag": "0008_site_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796800005000,
+      "tag": "0009_edit_pin",
+      "breakpoints": true
     }
   ]
 }

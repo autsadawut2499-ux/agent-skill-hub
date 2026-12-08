@@ -10,6 +10,7 @@ import {
 } from "../src/lib/retrieval/service-connectors";
 import {
   applyConnectorApiKeys,
+  buildOwnerConnectorRows,
   classifyConnectorKind,
   resolveServiceCredentials,
   type ResolvedServiceCredentials,
@@ -84,4 +85,18 @@ describe("resolveServiceCredentials", () => {
     assert.equal(out.crunchbaseApiKey?.apiKey, "cb-db-key");
     assert.equal(out.crunchbaseApiKey?.source, "database");
   });
+
+  it("rebuilds owner connector rows from database, published URLs, and env keys", () => {
+    const rows = buildOwnerConnectorRows({
+      databaseRows: [{ url: "https://google.serper.dev/search", providerName: "Serper", apiKey: "db-serper" }],
+      publishedUrls: ["https://api.crunchbase.com/"],
+      env: { CRUNCHBASE_API_KEY: "env-cb", BRAVE_SEARCH_API_KEY: "env-brave" } as unknown as NodeJS.ProcessEnv,
+    });
+    const byProvider = Object.fromEntries(rows.map((r) => [r.providerName, r]));
+    assert.equal(byProvider.Serper?.apiKey, "db-serper");
+    assert.equal(byProvider.Serper?.source, "database");
+    assert.equal(byProvider.Crunchbase?.apiKey, "env-cb");
+    assert.equal(byProvider.Brave?.apiKey, "env-brave");
+  });
 });
+

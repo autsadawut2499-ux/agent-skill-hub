@@ -20,10 +20,6 @@ const PRESETS = [
   { label: "OpenAI", router: "https://api.openai.com/v1", model: "" },
 ];
 
-function maskKey(key: string | undefined, none: string) {
-  return key ? `••••${key.slice(-4)}` : none;
-}
-
 export function LlmSettings({ t }: { t: Dictionary["settings"] }) {
   const [byok, setByok] = useState<ByokModule | null>(null);
   const [store, setStore] = useState<ByokStore>({ selectedId: "", profiles: [] });
@@ -52,7 +48,6 @@ export function LlmSettings({ t }: { t: Dictionary["settings"] }) {
       key: key.trim(),
     });
     byok.saveTabByokSetup(null);
-    setKey("");
     setMessage(profile ? t.saved : t.saveFailed);
     refresh();
   }
@@ -86,7 +81,15 @@ export function LlmSettings({ t }: { t: Dictionary["settings"] }) {
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t.apiKey}
-          <input value={key} onChange={(e) => setKey(e.target.value)} type="password" autoComplete="off" placeholder={t.apiKeyPlaceholder} className="rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
+          <input
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={t.apiKeyPlaceholder}
+            className="rounded-md border border-zinc-300 px-3 py-2 font-mono dark:border-zinc-700 dark:bg-zinc-900"
+          />
         </label>
         <button type="submit" disabled={!byok} className="btn-primary self-start">
           {t.save}
@@ -100,13 +103,28 @@ export function LlmSettings({ t }: { t: Dictionary["settings"] }) {
         <ul className="flex flex-col gap-2">
           {store.profiles.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
-              <span>
-                <strong>{p.name}</strong> · {p.router} · {p.model || t.defaultModel} · {maskKey(p.key, t.noKey)}
+              <span className="min-w-0 break-all">
+                <strong>{p.name}</strong> · {p.router} · {p.model || t.defaultModel} ·{" "}
+                <span className="font-mono text-cyan-200">{p.key || t.noKey}</span>
                 {store.selectedId === p.id && <span className="ml-2 rounded bg-cyan-400/15 px-2 py-0.5 text-xs text-cyan-200">{t.active}</span>}
               </span>
               <span className="flex gap-2">
-                <button type="button" onClick={() => byok && setStore(byok.selectByokProfile(p.id))} className="link-accent">{t.select}</button>
-                <button type="button" onClick={() => byok && setStore(byok.deleteByokProfile(p.id))} className="text-red-400 hover:underline">{t.remove}</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!byok) return;
+                    setStore(byok.selectByokProfile(p.id));
+                    setRouter(p.router || "");
+                    setModel(p.model || "");
+                    setKey(p.key || "");
+                  }}
+                  className="link-accent"
+                >
+                  {t.select}
+                </button>
+                <button type="button" onClick={() => byok && setStore(byok.deleteByokProfile(p.id))} className="text-red-400 hover:underline">
+                  {t.remove}
+                </button>
               </span>
             </li>
           ))}

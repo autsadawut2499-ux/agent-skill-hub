@@ -6,6 +6,8 @@ import { getDb, schema } from "@/db";
 import { agentKeyStatus, aiKeyStatus, publicSkillColumns } from "@/db/public";
 import { decryptAiKey, encryptAiKey } from "@/lib/crypto/ai-key";
 import { generateAgentKey, generateCreatorKey, hashAgentKey, parseCreatorKey, verifyAgentKey } from "@/lib/crypto/agent-key";
+import { hashEditPin, isValidEditPin, verifyEditPin } from "@/lib/crypto/edit-pin";
+import { issueEditUnlockToken } from "@/lib/crypto/edit-pin-unlock";
 import { endpointPathFor, slugify, type SkillUpdate, type SkillWrite } from "./validation";
 
 const { skills, skillRuns, skillConnections, users, organizations } = schema;
@@ -13,12 +15,25 @@ type SkillRow = typeof skills.$inferSelect;
 
 const aiKeyContext = (skillId: string) => `skill:${skillId}`;
 
-// What the owner's edit form may see: everything except secret material.
+// Owner view: includes decrypted AI API key for the authenticated creator UI (not for public pages).
 export function toOwnerView(row: SkillRow) {
-  const { aiApiKeyCiphertext: _c, agentApiKeyHash: _h, ...rest } = row;
-  void _c;
+  const { aiApiKeyCiphertext, agentApiKeyHash: _h, editPinHash, ...rest } = row;
   void _h;
-  return { ...rest, ...aiKeyStatus(row), ...agentKeyStatus(row) };
+  let aiApiKey: string | null = null;
+  if (aiApiKeyCiphertext) {
+    try {
+      aiApiKey = decryptAiKey(aiApiKeyCiphertext, aiKeyContext(row.id));
+    } catch {
+      aiApiKey = null;
+    }
+  }
+  return {
+    ...rest,
+    ...aiKeyStatus(row),
+    ...agentKeyStatus(row),
+    aiApiKey,
+    hasEditPin: Boolean(editPinHash),
+  };
 }
 
 function aiKeyColumns(skillId: string, aiApiKey: string | undefined) {
@@ -29,7 +44,8 @@ function aiKeyColumns(skillId: string, aiApiKey: string | undefined) {
 
 export async function createSkill(owner: { userId: string; organizationId: string }, input: SkillWrite, platformNotes?: PlatformNotes) {
   const id = randomUUID();
-  const { aiApiKey, ...fields } = input;
+  const { aiApiKey, editPin, ...fields } = input;
+  if (!editPin || !isValidEditPin(editPin)) throw new Error("edit_pin_required");
   const [row] = await getDb()
     .insert(skills)
     .values({
@@ -40,6 +56,7 @@ export async function createSkill(owner: { userId: string; organizationId: strin
       endpointPath: endpointPathFor(fields.slug),
       platformNotes: platformNotes ?? null,
       publishedAt: fields.status === "published" ? new Date() : null,
+      editPinHash: hashEditPin(editPin, id),
       ...aiKeyColumns(id, aiApiKey),
     })
     .returning();
@@ -50,8 +67,10 @@ export async function updateSkill(slug: string, ownerId: string, patch: SkillUpd
   const db = getDb();
   const [current] = await db.select().from(skills).where(and(eq(skills.slug, slug), eq(skills.ownerId, ownerId))).limit(1);
   if (!current) return null;
-  const { aiApiKey, clearAiApiKey, ...fields } = patch;
+  const { aiApiKey, clearAiApiKey, editPin, ...fields } = patch;
   const nextSlug = fields.slug ?? current.slug;
+  const pinUpdate =
+    editPin && isValidEditPin(editPin) ? { editPinHash: hashEditPin(editPin, current.id) } : {};
   const [row] = await db
     .update(skills)
     .set({
@@ -60,10 +79,45 @@ export async function updateSkill(slug: string, ownerId: string, patch: SkillUpd
       publishedAt: fields.status === "published" ? (current.publishedAt ?? new Date()) : fields.status === "draft" ? null : current.publishedAt,
       ...(platformNotes ? { platformNotes } : {}),
       ...(clearAiApiKey ? { aiApiKeyCiphertext: null, aiApiKeyHint: null } : aiKeyColumns(current.id, aiApiKey)),
+      ...pinUpdate,
     })
     .where(eq(skills.id, current.id))
     .returning();
   return toOwnerView(row);
+}
+
+/** Owner-only: whether this card requires the 6-digit edit PIN. */
+export async function getSkillEditPinStatus(slug: string, ownerId: string) {
+  const [row] = await getDb()
+    .select({ id: skills.id, editPinHash: skills.editPinHash })
+    .from(skills)
+    .where(and(eq(skills.slug, slug), eq(skills.ownerId, ownerId)))
+    .limit(1);
+  if (!row) return null;
+  const required = Boolean(row.editPinHash);
+  // Legacy cards: issue unlock in the same GET so the client needs only one round-trip.
+  return {
+    required,
+    unlockToken: required ? undefined : issueEditUnlockToken(ownerId, slug),
+  };
+}
+
+/** Owner-only: verify the edit PIN against `skills.edit_pin_hash` in the database (never plaintext). */
+export async function verifySkillEditPin(slug: string, ownerId: string, pin: string) {
+  const [row] = await getDb()
+    .select({ id: skills.id, editPinHash: skills.editPinHash })
+    .from(skills)
+    .where(and(eq(skills.slug, slug), eq(skills.ownerId, ownerId)))
+    .limit(1);
+  if (!row) return { ok: false as const, error: "not_found" as const };
+  // Legacy cards published before PIN support: no hash stored yet.
+  if (!row.editPinHash) {
+    return { ok: true as const, required: false as const, unlockToken: issueEditUnlockToken(ownerId, slug) };
+  }
+  if (!isValidEditPin(pin)) return { ok: false as const, error: "invalid_edit_pin" as const };
+  // Compare one-way hash of the entered PIN to the stored DB hash (timing-safe).
+  if (!verifyEditPin(pin, row.id, row.editPinHash)) return { ok: false as const, error: "wrong_edit_pin" as const };
+  return { ok: true as const, required: true as const, unlockToken: issueEditUnlockToken(ownerId, slug) };
 }
 
 // Returns the plaintext agent key once; only its hash is stored.

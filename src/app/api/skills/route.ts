@@ -4,7 +4,8 @@ import { isDbConfigured } from "@/db";
 import { reviewSkill } from "@/lib/review";
 import { allowRun } from "@/lib/runs/rate-limit";
 import { CREATOR_PROVIDERS } from "@/lib/skills/creator";
-import { createSkill, ensureCreatorOrganization, resolveCreator, skillSlugExists } from "@/lib/skills/repository";
+import { createSkill, ensureCreatorOrganization, issueAgentKey, resolveCreator, skillSlugExists } from "@/lib/skills/repository";
+import { ensureRuntimeConfigForSlug } from "@/lib/skills/runtime-config";
 
 const providerIds = new Set<string>(CREATOR_PROVIDERS.map((p) => p.id));
 const orgSchema = z.object({ organization: z.string().trim().min(2).max(160) });
@@ -36,13 +37,45 @@ export async function POST(request: NextRequest) {
     const creator = await resolveCreator(request.headers.get("x-creator-key"));
     const owner = await ensureCreatorOrganization(org.data.organization, creator.userId);
     const aiApiKey = typeof body.aiApiKey === "string" && body.aiApiKey.trim() ? body.aiApiKey.trim() : undefined;
-    const skill = await createSkill(owner, { ...review.draft, aiApiKey }, review.platformNotes);
+    const editPin = typeof body.editPin === "string" && /^\d{6}$/.test(body.editPin.trim()) ? body.editPin.trim() : undefined;
+    if (!editPin) return Response.json({ ok: false, error: "edit_pin_required" }, { status: 422 });
+    const skill = await createSkill(owner, { ...review.draft, aiApiKey, editPin }, review.platformNotes);
+    // Move Confirm-time `_draft` AI key + Service Connectors onto the published slug workspace.
+    try {
+      await ensureRuntimeConfigForSlug(creator.userId, skill.slug, {
+        publishedUrls: skill.serviceConnectorUrls ?? [],
+      });
+    } catch (error) {
+      console.error("Could not promote draft runtime config to published slug", error);
+    }
+    // Skill-scoped invoke key (ash_…) — separate from creator key (ashc_…) and from the creator's LLM API key.
+    // Plaintext is returned once; only the hash is stored on this skill row.
+    let agentApiKey: string | undefined;
+    try {
+      const issued = await issueAgentKey(skill.slug, creator.userId);
+      agentApiKey = issued?.agentKey;
+    } catch (error) {
+      console.error("Could not auto-issue skill agent API key", error);
+    }
     return Response.json(
-      { ok: true, saved: true, source: "database", slug: skill.slug, hasAiKey: skill.hasAiKey, creatorKey: creator.newKey ?? undefined, review },
+      {
+        ok: true,
+        saved: true,
+        source: "database",
+        slug: skill.slug,
+        hasAiKey: skill.hasAiKey,
+        hasAgentKey: Boolean(agentApiKey),
+        agentApiKey,
+        endpointPath: skill.endpointPath,
+        creatorKey: creator.newKey ?? undefined,
+        review,
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
+    const message = error instanceof Error ? error.message : "save_failed";
     console.error("Could not save skill", error);
+    if (message === "edit_pin_required") return Response.json({ ok: false, error: "edit_pin_required" }, { status: 422 });
     return Response.json({ ok: false, error: "save_failed" }, { status: 503 });
   }
 }

@@ -10,7 +10,6 @@ export function PlatformNotesView({ notes, lang, t }: { notes: PlatformNotes; la
         <span className={`rounded-full px-2 py-0.5 text-[11px] ${notes.mode === "live" ? "bg-emerald-400/15 text-emerald-300" : "bg-amber-400/15 text-amber-300"}`}>
           {notes.mode === "live" ? t.platformLive : t.platformSimulated}
         </span>
-        <span className="text-xs text-zinc-500">{t.platformNote}</span>
       </div>
       <p className="text-zinc-300">{n.summary}</p>
       <div className="grid gap-3 sm:grid-cols-3">

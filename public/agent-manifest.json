@@ -26,9 +26,9 @@
   },
   "allowed_peers": [],
   "peer_policy": {
-    "mode": "closed",
+    "mode": "open",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only."
+    "note": "Public Open Agentic Web peer contact: any http(s) agent-network origin may be contacted only after visitor consent on this page. Deny specific origins in deny_origins. Per-card ash_ connection keys stay isolated from peer linking and are never shared across skills or peers."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

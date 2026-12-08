@@ -36,6 +36,7 @@ function isCreatorForm(value: unknown): value is CreatorForm {
     typeof f.inputJson === "string" &&
     Array.isArray(f.steps) &&
     f.steps.every((s) => typeof s === "string") &&
+    (typeof f.prompt === "string" || f.prompt === undefined) &&
     typeof f.provider === "string" &&
     typeof f.model === "string" &&
     typeof f.providerBaseUrl === "string"
@@ -68,10 +69,14 @@ export function readCreateDraft(workspaceKey: string): CreateFormDraft | null {
     const parsed = JSON.parse(raw) as Partial<CreateFormDraft>;
     if (parsed.v !== 1 || !isCreatorForm(parsed.form)) return null;
     const connectors = normalizeConnectors(parsed.connectors);
+    const form: CreatorForm = {
+      ...parsed.form,
+      prompt: typeof parsed.form.prompt === "string" ? parsed.form.prompt : "",
+    };
     return {
       v: 1,
       workspaceKey: workspaceKey.trim() || "_draft",
-      form: parsed.form,
+      form,
       connectors,
       aiKey: typeof parsed.aiKey === "string" ? parsed.aiKey : "",
       slugLocked: Boolean(parsed.slugLocked),

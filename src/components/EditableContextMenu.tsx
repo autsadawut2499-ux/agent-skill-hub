@@ -37,7 +37,10 @@ export function EditableContextMenu({ labels }: { labels: EditMenuLabels }) {
   const [pasteError, setPasteError] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<MenuState | null>(null);
-  menuRef.current = menu;
+
+  useEffect(() => {
+    menuRef.current = menu;
+  }, [menu]);
 
   useEffect(() => {
     const onContextMenu = (event: MouseEvent) => {

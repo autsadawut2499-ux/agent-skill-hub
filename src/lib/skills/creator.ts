@@ -20,6 +20,11 @@ export type CreatorForm = {
   /** Capability JSON: plain sample input, or { sampleInput, description?, workflowSteps?, provider?, model? }. */
   inputJson: string;
   steps: string[];
+  /**
+   * Full system prompt for the skill.
+   * Empty on new drafts (composed on save); when editing, the stored prompt is loaded here.
+   */
+  prompt: string;
   provider: string;
   model: string;
   /** Required when provider is Custom (OpenAI-Compatible). */
@@ -39,6 +44,7 @@ export function emptyCreatorForm(sampleJson: string): CreatorForm {
     description: "",
     inputJson: sampleJson,
     steps: [""],
+    prompt: "",
     provider: DEFAULT_CREATOR_PROVIDER.id,
     model: DEFAULT_CREATOR_PROVIDER.model,
     providerBaseUrl: "",
@@ -53,6 +59,52 @@ export type CapabilityImport = {
   model?: string;
 };
 
+/** Short human description for a schema property name (review flags missing descriptions). */
+export function describeSchemaField(name: string): string {
+  const known: Record<string, string> = {
+    skill: "Skill metadata and capability summary for the agent card",
+    input_contract: "Contract describing accepted caller inputs",
+    workflow_steps: "Ordered workflow steps the skill follows",
+    output_contract: "Contract describing the structured result shape",
+    skill_manifest_version: "Version of the skill manifest format",
+    ui_and_persistence_flow: "UI and persistence flow notes for this skill",
+    search_api_configuration: "Search or retrieval API configuration used by the skill",
+    scoring_and_filtering_criteria: "Scoring and filtering criteria applied when ranking results",
+    skill_slug: "Published slug of the skill card",
+    ranked_smes: "Ranked list of SME / company results",
+    execution_mode: "Execution mode used for this run (for example live or simulated)",
+    creator_organization: "Organization name of the skill creator",
+    applied_criteria_summary: "Summary of criteria applied when producing the ranking",
+    text: "Input text for the skill to process",
+    sampleInput: "Example input object for testing the skill",
+  };
+  if (known[name]) return known[name];
+  const spaced = name.replace(/[_-]+/g, " ").trim();
+  return spaced ? `Field: ${spaced}` : "Schema field";
+}
+
+function withFieldDescription(name: string, schema: JsonSchema): JsonSchema {
+  if (typeof (schema as { description?: unknown }).description === "string") return schema;
+  return { ...schema, description: describeSchemaField(name) };
+}
+
+/** Fill missing property descriptions on an existing JSON Schema (non-destructive). */
+export function ensureSchemaDescriptions(schema: JsonSchema | null | undefined): JsonSchema {
+  if (!schema || typeof schema !== "object") return { type: "object", properties: {} };
+  const props = (schema.properties ?? {}) as Record<string, JsonSchema>;
+  const nextProps: Record<string, JsonSchema> = {};
+  for (const [name, prop] of Object.entries(props)) {
+    const child = ensureSchemaDescriptions(prop);
+    nextProps[name] = withFieldDescription(name, child);
+  }
+  const items = schema.items ? ensureSchemaDescriptions(schema.items as JsonSchema) : schema.items;
+  return {
+    ...schema,
+    ...(Object.keys(nextProps).length ? { properties: nextProps } : {}),
+    ...(items ? { items } : {}),
+  };
+}
+
 // Builds a JSON Schema describing an example value; every key of an example object is required.
 export function inferSchema(value: unknown): JsonSchema {
   if (Array.isArray(value)) return { type: "array", items: value.length ? inferSchema(value[0]) : {} };
@@ -61,7 +113,7 @@ export function inferSchema(value: unknown): JsonSchema {
     const entries = Object.entries(value as Record<string, unknown>);
     return {
       type: "object",
-      properties: Object.fromEntries(entries.map(([k, v]) => [k, inferSchema(v)])),
+      properties: Object.fromEntries(entries.map(([k, v]) => [k, withFieldDescription(k, inferSchema(v))])),
       required: entries.map(([k]) => k),
     };
   }
@@ -167,16 +219,17 @@ export function buildDraft(form: CreatorForm, outputSchema: JsonSchema | null): 
     imported.description?.trim() ||
     `${name} — JSON capability card for external agents.`;
   const workflowSteps = withJsonExportStep(form.steps);
+  const composed = composePrompt(form, workflowSteps, Object.keys(imported.sampleInput));
   return {
     name,
     slug,
     description: description.slice(0, 1000),
-    prompt: composePrompt(form, workflowSteps, Object.keys(imported.sampleInput)),
+    prompt: form.prompt?.trim() || composed,
     provider: form.provider,
     providerBaseUrl: isCustomProvider(form.provider) ? form.providerBaseUrl.trim() || undefined : undefined,
     model: form.model.trim(),
-    inputSchema: inferSchema(imported.sampleInput) as SkillWrite["inputSchema"],
-    outputSchema: (outputSchema ?? { type: "object" }) as SkillWrite["outputSchema"],
+    inputSchema: ensureSchemaDescriptions(inferSchema(imported.sampleInput)) as SkillWrite["inputSchema"],
+    outputSchema: ensureSchemaDescriptions(outputSchema ?? { type: "object", properties: {} }) as SkillWrite["outputSchema"],
     status: "published",
     workflowSteps,
     serviceConnectorUrls: [],

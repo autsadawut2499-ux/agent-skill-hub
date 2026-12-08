@@ -18,6 +18,19 @@ const QUERY_KEYS = [
 const COUNTRY_KEYS = ["country", "countryCode", "nation", "market"] as const;
 const SOURCE_KEYS = ["sources", "sourceIds", "directories"] as const;
 
+function thesisFromInput(input: Record<string, unknown>): Record<string, unknown> | null {
+  const contract = input.input_contract;
+  if (!contract || typeof contract !== "object" || Array.isArray(contract)) return null;
+  const thesis = (contract as Record<string, unknown>).investment_thesis;
+  if (!thesis || typeof thesis !== "object" || Array.isArray(thesis)) return null;
+  return thesis as Record<string, unknown>;
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim());
+}
+
 /** Pull a search query / country / source filter from skill input JSON. */
 export function extractSmeSearchInput(input: Record<string, unknown>): {
   query: string;
@@ -32,6 +45,20 @@ export function extractSmeSearchInput(input: Record<string, unknown>): {
       break;
     }
   }
+
+  // Existing SME capability payload nests criteria under input_contract.investment_thesis.
+  const thesis = thesisFromInput(input);
+  if (!query && thesis) {
+    const parts = [
+      ...stringList(thesis.regions_or_countries),
+      ...stringList(thesis.industries),
+      typeof thesis.growth_stage === "string" ? thesis.growth_stage : "",
+      ...stringList(thesis.investor_or_expansion_needs),
+      "SME",
+    ].filter(Boolean);
+    query = parts.join(" ").slice(0, 200);
+  }
+
   if (!query) {
     const parts = Object.values(input).filter((v): v is string => typeof v === "string" && v.trim().length > 0);
     query = parts[0]?.trim() ?? "";
@@ -43,6 +70,12 @@ export function extractSmeSearchInput(input: Record<string, unknown>): {
     if (typeof v === "string" && v.trim()) {
       country = v.trim();
       break;
+    }
+  }
+  if (!country && thesis) {
+    const regions = stringList(thesis.regions_or_countries);
+    if (regions[0] && regions[0] !== "Global - All Regions" && regions[0] !== "ASEAN") {
+      country = regions[0];
     }
   }
 

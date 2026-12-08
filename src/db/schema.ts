@@ -89,6 +89,9 @@ export const skills = pgTable(
     aiApiKeyCiphertext: text("ai_api_key_ciphertext"),
     aiApiKeyHint: varchar("ai_api_key_hint", { length: 8 }),
 
+    /** Optional 6-digit edit PIN (one-way hash). Null = legacy card, edit allowed without PIN. */
+    editPinHash: text("edit_pin_hash"),
+
     // External agent access key: one-way hash only, never the AI key.
     agentApiKeyHash: text("agent_api_key_hash"),
     agentApiKeyIssuedAt: timestamp("agent_api_key_issued_at", { withTimezone: true }),

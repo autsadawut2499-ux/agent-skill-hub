@@ -1,6 +1,7 @@
 import "server-only";
 import { defaultLocale, getDictionary, isLocale, type Locale } from "@/i18n";
 import { fill } from "@/lib/i18n/format";
+import { ensureSchemaDescriptions } from "@/lib/skills/creator";
 import { skillWriteSchema, toFieldIssues, type SkillDraft } from "@/lib/skills/validation";
 import { simulatedPlatformNotes } from "./platform";
 import { ruleFindings } from "./rules";
@@ -53,7 +54,11 @@ export async function reviewSkill(
   const parsed = skillWriteSchema.safeParse(payload);
   if (!parsed.success) return { ok: false, stage: "validation", issues: toFieldIssues(parsed.error) };
 
-  const draft: SkillDraft = { ...parsed.data };
+  const draft: SkillDraft = {
+    ...parsed.data,
+    inputSchema: ensureSchemaDescriptions(parsed.data.inputSchema) as SkillDraft["inputSchema"],
+    outputSchema: ensureSchemaDescriptions(parsed.data.outputSchema) as SkillDraft["outputSchema"],
+  };
   delete (draft as { aiApiKey?: string }).aiApiKey;
   const rules = ruleFindings(draft, locale);
   const ai = options.ai === undefined ? systemAiConfig() : options.ai;
@@ -68,10 +73,14 @@ export async function reviewSkill(
       const platformNotes = live.platformNotes ? { ...live.platformNotes, mode: "live" as const } : simulatedPlatformNotes(draft);
       return { ok: true, stage: "review", mode: "live", verdict, summary: live.summary, findings, draft, platformNotes };
     } catch (error) {
+      const raw = error instanceof Error ? error.message : "unknown error";
+      const detail = /HTTP 429/.test(raw)
+        ? `${raw} (system AI quota/rate limit — basic rule review still applied)`
+        : raw;
       rules.push({
         severity: "info",
         field: "(review)",
-        message: fill(t.reviewAiFallback, { detail: error instanceof Error ? error.message : "unknown error" }),
+        message: fill(t.reviewAiFallback, { detail }),
       });
     }
   }

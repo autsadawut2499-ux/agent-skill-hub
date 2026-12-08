@@ -1,0 +1,365 @@
+{
+  "hackathon_name": "Open Agentic Web Challenge",
+  "defined_term": "Hackathon",
+  "document_type": "Official Rules",
+  "no_purchase_necessary": true,
+  "purchase_increases_chances": false,
+  "agreement_parties": [
+    "Entrant (and each individual member of Entrant)",
+    "Hackathon Sponsor",
+    "Devpost"
+  ],
+  "sections": [
+    {
+      "section_number": 1,
+      "title": "Dates and Timing",
+      "dates": {
+        "submission_period": {
+          "start": "Wednesday, November 11, 2026 (8:00 pm Pacific Time)",
+          "end": "Monday, January 11, 2027 (8:00 am Pacific Time)",
+          "defined_term": "Submission Period"
+        },
+        "judging_period": {
+          "start": "Monday, January 11, 2027 (10:00 am Pacific Time)",
+          "end": "Monday, January 18, 2027 (5:00 pm Pacific Time)",
+          "defined_term": "Judging Period"
+        },
+        "winners_announced": "On or around Tuesday, January 19, 2027 (8:00 am Pacific Time)"
+      }
+    },
+    {
+      "section_number": 2,
+      "title": "Sponsor and Administrator",
+      "sponsor_and_administrator": {
+        "name": "Cognizant Technology Solutions Corporation",
+        "address": "300 Frank W. Burr Blvd., Teaneck, NJ 07666"
+      },
+      "partners": [
+        {
+          "name": "Cognizant AI Lab",
+          "role": "Brings deep expertise in multi-agent systems and AI safety from its AI Lab, plus open-source tooling that gives hackathon participants a practical foundation for building and connecting agents."
+        },
+        {
+          "name": "Mozilla",
+          "role": "Brings decades of experience championing the open web, making sure the agentic web is built on principles of openness, transparency and user control."
+        },
+        {
+          "name": "NANDA (MIT Media Lab)",
+          "role": "Contributes pioneering research on the core infrastructure of the agentic web, including open agent discovery, identity and trust."
+        },
+        {
+          "name": "Amazon Web Services (AWS)",
+          "role": "Brings global cloud infrastructure and agentic AI services, helping builders develop, deploy and scale secure, interoperable agents."
+        },
+        {
+          "name": "UT Austin School of Computing",
+          "role": "Contributes leading academic research in AI, grounding the initiative in rigorous science with access to researchers."
+        },
+        {
+          "name": "AI Commons",
+          "role": "Connects a global community of practitioners and makes sure the benefits of agentic AI reach builders and communities everywhere, not just a few."
+        }
+      ]
+    },
+    {
+      "section_number": 3,
+      "title": "Eligibility",
+      "eligible_entrants": [
+        {
+          "type": "Individuals",
+          "defined_term": "Eligible Individuals",
+          "requirements": "At least the age of majority where they reside as of the time of entry."
+        },
+        {
+          "type": "Teams of Eligible Individuals",
+          "defined_term": "Teams",
+          "requirements": "Composed of Eligible Individuals; must appoint and authorize one Representative if entering as a Team."
+        },
+        {
+          "type": "Organizations",
+          "examples": [
+            "corporations",
+            "not-for-profit corporations and other nonprofit organizations",
+            "limited liability companies",
+            "partnerships",
+            "other legal entities"
+          ],
+          "requirements": "Must exist and have been organized or incorporated at the time of entry; must appoint and authorize one Representative."
+        },
+        {
+          "type": "Employee Entrants",
+          "defined_term": "Employee Entrants",
+          "requirements": "Employees of the Sponsor, the Partners, and their respective affiliates who meet the eligibility requirements above. Eligible to win the Employee Prize only."
+        }
+      ],
+      "collective_term": "Entrants",
+      "participation_rules": [
+        "An Eligible Individual may join more than one Team or Organization and an Eligible Individual who is part of a Team or Organization may also enter the Hackathon on an individual basis.",
+        "If a Team or Organization is entering the Hackathon, they must appoint and authorize one individual (the Representative) to represent, act, and enter a Submission on their behalf.",
+        "By entering a Submission on behalf of a Team or Organization, the entrant represents and warrants that they are the Representative authorized to act on behalf of their Team or Organization.",
+        "A Team or Organization that includes one or more Employee Entrants is considered an Employee Entrant and is eligible to win the Employee Prize only."
+      ],
+      "ineligible_entrants": [
+        "Individuals who are residents of, or Organizations domiciled in, a country, state, province or territory where the laws of the United States or local law prohibits participating or receiving a prize in the Hackathon (including, but not limited to, Brazil, Quebec, Russia, Crimea, Cuba, Iran, and North Korea and any other country which is comprehensively sanctioned by the U.S. Treasury’s Office of Foreign Assets Control).",
+        "Organizations involved with the design, production, paid promotion, execution, or distribution of the Hackathon, including the Sponsor and Administrator (Promotion Entities).",
+        "Except as permitted for Employee Entrants above, employees, representatives and agents** of Promotion Entities, and all members of their immediate family or household*.",
+        "Any other individual involved with the design, production, promotion, execution, or distribution of the Hackathon, and each member of their immediate family or household*.",
+        "Any Judge (defined below), or any individual who reports to a Judge or works on the same team as a Judge.",
+        "Any parent company, subsidiary, or other affiliate*** of any organization described above.",
+        "Any other individual or organization whose participation in the Hackathon would create, in the sole discretion of the Sponsor and/or Administrator, a real or apparent conflict of interest."
+      ],
+      "footnotes": {
+        "immediate_family_and_household": {
+          "symbol": "*",
+          "immediate_family": [
+            "spouse",
+            "children and stepchildren",
+            "parents and stepparents",
+            "siblings and stepsiblings"
+          ],
+          "household": "Any other person that shares the same residence as the individual for at least three (3) months out of the year."
+        },
+        "agents": {
+          "symbol": "**",
+          "definition": "Individuals or organizations that in creating a Submission to the Hackathon, are acting on behalf of, and at the direction of, a Promotion Entity through a contractual or similar relationship."
+        },
+        "affiliate": {
+          "symbol": "***",
+          "definition": [
+            "(a) an organization that is under common control, sharing a common majority or controlling owner, or common management; or",
+            "(b) an organization that has a substantial ownership in, or is substantially owned by the other organization."
+          ]
+        }
+      }
+    },
+    {
+      "section_number": 4,
+      "title": "How To Enter",
+      "hackathon_website": "cognizant-agenticweb.devpost.com",
+      "entry_steps": [
+        "Register for the Hackathon on the Hackathon Website by clicking the “Join Hackathon” button. To complete registration, sign up to create a free Devpost account, or log in with an existing Devpost account.",
+        "Obtain access to the required developer tools/platform and complete a Project described in Project Requirements. Use of developer tools is subject to their license agreement. Entry constitutes consent for Sponsor and Devpost to collect and maintain personal information for operating and publicizing the Hackathon.",
+        "Get started at https://github.com/cognizant-ai-labs/agentic-web.",
+        "Optionally create an Otari account and provide feedback.",
+        "Entrants will receive information on accessing Otari credits upon registration.",
+        "Complete and enter all of the required fields on the “Enter a Submission” page of the Hackathon Website (each a Submission) during the Submission Period and follow the requirements."
+      ],
+      "project_requirements": {
+        "what_to_create": "A working open agentic website built with standard open web technologies that conforms to the open agentic web specification published at https://github.com/cognizant-ai-labs/agentic-web as of the start of the Submission Period (each a Project).",
+        "functionality": "Must be publicly accessible, run consistently in a current web browser, and function as depicted in the video and/or expressed in the text description.",
+        "platforms": "Must run on the platform for which it is intended and which is specified in the Submission Requirements.",
+        "new_and_existing": "Must be either newly created by the Entrant or, if existing prior to the Hackathon Submission Period, must have been significantly updated after the start of the Hackathon Submission Period and explain how it was significantly updated.",
+        "third_party_integrations": "If integrating any third-party SDK, APIs and/or data, Entrant must be authorized to use them in accordance with terms, conditions, or licensing requirements."
+      },
+      "submission_requirements": {
+        "required_items": [
+          "Include a Project that meets the Project Requirements.",
+          "Provide the URL to the (public) open agentic web site containing: a publicly accessible conforming .json file describing an agent network and its capabilities; a runtime file that can run the agent network in the browser; an interface allowing users or agents to interact with the agent network; an optional interface allowing users to configure LLMs and keys to be used by the agents; and the agent network able to interact with the website, optionally with other agentic websites, and/or be called by other agentic websites.",
+          "Include a text description explaining the features and functionality of the Project.",
+          "Include a demonstration video of the Project: should be less than two (2) minutes (judges are not required to watch beyond two minutes); should include footage showing the Project running in a web browser; should include the Entrant explaining the Project; must be uploaded to and made publicly visible on YouTube with a link provided on the submission form; must not include third party trademarks, or copyrighted music or other material unless permission is held.",
+          "Provide one or more screenshots of the website."
+        ],
+        "optional_items": [
+          "Additional tools or services built while creating the Project and shared with the community may be described and linked in the Submission (may be considered under Potential Impact criterion)."
+        ]
+      },
+      "multiple_submissions": {
+        "allowed": true,
+        "condition": "Each Submission must be unique and substantially different from each of the Entrant’s other Submissions, as determined by the Sponsor and Devpost in their sole discretion."
+      },
+      "submission_ownership": "Be the original work of the Entrant, be solely owned by the Entrant, and not violate the IP rights of any other person or entity.",
+      "testing": {
+        "requirements": "Provide access via a link to a website, functioning demo, or test build; available free of charge and without restriction for testing, evaluation, and use by Sponsor, Administrator, and Judges until the Judging Period ends.",
+        "judges_testing_note": "Judges are not required to test the Project and may judge based solely on text description, images, and video.",
+        "hardware_access": "If running on proprietary or third party hardware not widely available to the public (other than smartphones, tablets, or desktop computers), Sponsor and/or Administrator reserve the right at their sole discretion to require physical access to the hardware upon request."
+      },
+      "language_requirements": "All Submission materials must be in English or accompanied by an English translation of the demonstration video, text description, testing instructions, and all other submitted materials.",
+      "team_representation": "A Team or Organization must appoint and authorize one individual (the Representative) meeting eligibility requirements to represent, act, and enter a Submission on their behalf.",
+      "intellectual_property": {
+        "conditions": [
+          "(a) original work product of Entrant, Team, or Organization;",
+          "(b) solely owned by Entrant, Team, or Organization with no other person or entity having any right or interest;",
+          "(c) does not violate IP rights or other rights (including copyright, trademark, patent, contract, and/or privacy rights) of any other person or entity."
+        ],
+        "third_party_assistance": "Permitted for technical assistance provided components are solely Entrant's work product, result of Entrant's ideas and creativity, and Entrant owns all rights.",
+        "open_source": "Permitted if complying with applicable open source licenses and creating software that enhances and builds upon features/functionality of the underlying open source product."
+      },
+      "financial_or_preferential_support": "Must not have been developed, or derived from a Project developed, with financial or preferential support from Sponsor or Administrator (e.g., funding, investment, contract development, or commercial license prior to end of Submission Period). Sponsor may disqualify for real or apparent conflict of interest. Employee Entrants may not submit a Project developed as part of job duties or using Sponsor/Partner resources not available to all Entrants."
+    },
+    {
+      "section_number": 5,
+      "title": "Submission Modifications",
+      "draft_submissions": "Prior to the end of the Submission Period, entrants may save draft versions on Devpost to their portfolio before submitting. Once the Submission Period ends, no changes or alterations may be made to the Submission, though updates to the Project in the Devpost portfolio may continue.",
+      "modifications_after_submission_period": "Sponsor and Devpost may permit modifying part of a Submission after the Submission Period to add, remove, or replace material that potentially infringes a third party mark or right, discloses personally identifiable information, or is otherwise inappropriate. Must remain substantively the same as the original Submission."
+    },
+    {
+      "section_number": 6,
+      "title": "Judges & Criteria",
+      "evaluation_process": "Sponsor and Administrator reserve sole right to determine eligibility and judging methodologies (may use expert panels, peer review, automated AI-driven analysis, or any combination). Evaluated by panel of Judges selected by Sponsor (may be employees of sponsor or third parties, may or may not be listed on Hackathon Website, may change before or during Judging Period; one or more rounds/panels at sponsor's discretion).",
+      "stages": [
+        {
+          "stage": "Stage One",
+          "method": "pass/fail",
+          "description": "Determines whether the Project is a conforming open agentic website as described in Submission Requirements."
+        },
+        {
+          "stage": "Stage Two",
+          "weighting": "equally weighted",
+          "discretion": "sole and absolute discretion of the judges",
+          "criteria": [
+            {
+              "name": "Technological Implementation",
+              "description": "How well is the project built, and how effectively does it use the open agentic web specification?"
+            },
+            {
+              "name": "Design",
+              "description": "Does the project deliver a complete, coherent product experience not just a technical proof of concept?"
+            },
+            {
+              "name": "Potential Impact",
+              "description": "Does the project make a credible, specific case for solving a real problem for a real audience and does the solution actually address it based on what's demonstrated? Does the project include any tools or services the Entrant built and shared with the community while creating the Project?"
+            },
+            {
+              "name": "Quality of the Idea",
+              "description": "Is this a creative, non-obvious use of an open agentic website and does the team show genuine understanding of the problem space?"
+            }
+          ]
+        }
+      ],
+      "tie_breaking": "If tied, the Submission with the highest score in the first applicable criterion wins; repeat comparison on next applicable criterion if ties remain; if tied on all applicable criteria, the panel of Judges will vote."
+    },
+    {
+      "section_number": 7,
+      "title": "Intellectual Property Rights",
+      "ownership": "All Submissions remain the intellectual property of the individuals or organizations that developed them.",
+      "licenses_and_publicity": {
+        "judging_license": "Non-exclusive license to Sponsor to use entry for judging.",
+        "promotion_rights": "Sponsor and Devpost have the right to promote the Submission and use the name, likeness, voice and image of all individuals contributing to a Submission in materials promoting or publicizing the Hackathon and its results, during the Hackathon Period and for three years thereafter.",
+        "visibility": "Some Submission components may be displayed to the public; other materials may be viewed by sponsor, Devpost, and judges for screening and evaluation."
+      },
+      "warranties": [
+        "(a) submitted content is not copyrighted, protected by trade secret or otherwise subject to third party IP rights or other proprietary rights (including privacy and publicity rights), unless entrant is the owner or has permission;",
+        "(b) content submitted does not contain any viruses, Trojan horses, worms, spyware or other disabling devices or harmful or malicious code."
+      ]
+    },
+    {
+      "section_number": 8,
+      "title": "Prizes",
+      "prize_list": [
+        {
+          "winner": "First Prize",
+          "prize": [
+            "$5,000 USD",
+            "$1,500 USD Otari credits",
+            "Swag",
+            "Social Promotion"
+          ],
+          "quantity": 1,
+          "eligible_submissions": "All eligible submissions"
+        },
+        {
+          "winner": "Second Prize",
+          "prize": [
+            "$3,000 USD",
+            "$750 USD Otari credits",
+            "Swag",
+            "Social Promotion"
+          ],
+          "quantity": 1,
+          "eligible_submissions": "All eligible submissions"
+        },
+        {
+          "winner": "Third Prize",
+          "prize": [
+            "$2,000 USD",
+            "$500 USD Otari credits",
+            "Swag",
+            "Social Promotion"
+          ],
+          "quantity": 1,
+          "eligible_submissions": "All eligible submissions"
+        },
+        {
+          "winner": "Employee Prize",
+          "prize": [
+            "$250 USD Otari credits",
+            "Swag",
+            "Social Promotion"
+          ],
+          "quantity": 1,
+          "eligible_submissions": "All eligible submissions by Employee Entrants"
+        }
+      ],
+      "multiple_prize_eligibility_notes": [
+        "A submission is eligible to receive up to one (1) prize.",
+        "Employee Entrants are only eligible to win an Employee Prize."
+      ],
+      "prize_conditions": {
+        "1_substitutions_and_changes": "Prizes are non-transferable by the winner. Sponsor in its sole discretion has the right to make a prize substitution of equivalent or greater value. Sponsor will not award a prize if there are no eligible Submissions or eligible Entrants/Submissions for a specific prize.",
+        "2_verification_requirement": "Award is subject to verification of identity, qualifications, and role in creation of Submission. No Submission or Entrant is deemed a winning Submission or winner until post-competition prize affidavits are completed and verified.",
+        "3_prize_delivery": "Payable to Entrant (individual), Representative (Team), or Organization. Representative allocates among Team/Organization members. Monetary prize mailed to address or sent electronically to bank account after receipt of completed winner affidavit and required forms (Required Forms) within ten (10) business days after Required Forms are sent. Prizes delivered within 60 days of receipt of completed Required Forms.",
+        "4_fees_and_taxes": "Winners (and all participating members of Team/Organization) are responsible for any fees (wiring fees, currency exchange fees) and reporting/paying all applicable taxes in their jurisdiction of residence. U.S. residents may need form W-9; other countries may need W-8BEN. Responsible for foreign exchange/banking regulations and government reporting. Sponsor, Devpost, and/or Prize provider may withhold a portion for tax compliance."
+      }
+    },
+    {
+      "section_number": 9,
+      "title": "Entry Conditions and Release",
+      "part_a": [
+        "1. No confidential, fiduciary, or other special relationship between Entrant and Sponsor/Administrator.",
+        "2. Bound by and comply with Official Rules and binding, final decisions of Sponsor, Administrator, and/or Judges.",
+        "3. Release, indemnify, defend and hold harmless Released Parties from claims, expenses, and liabilities (including reasonable attorneys’ fees) arising out of or relating to entry, creation/entry of Submission, participation, acceptance/use/misuse of Prize, and/or authorized broadcast, transmission, performance, exploitation, or use of Submission."
+      ],
+      "part_b": {
+        "no_liability_items": [
+          "1. Incorrect or inaccurate information from electronic/printing error or equipment/programming.",
+          "2. Technical failures of any kind (phone lines, internet connectivity, electronic transmission errors, network hardware/software, Hackathon Website failure).",
+          "3. Unauthorized human intervention in any part of entry process or Hackathon.",
+          "4. Technical or human error in administration or processing of Submissions.",
+          "5. Injury or damage to persons or property caused directly or indirectly, in whole or in part, from participation or receipt/use/misuse of any Prize."
+        ],
+        "lost_or_unreceived_submissions": "Released Parties not responsible for incomplete, late, misdirected, damaged, lost, illegible, or incomprehensible Submissions or address/email changes. Proof of sending is not proof of receipt. Sole remedy if not received/erroneously deleted/lost/destroyed/corrupted is requesting opportunity to resubmit promptly, determined at Sponsor's sole discretion."
+      }
+    },
+    {
+      "section_number": 10,
+      "title": "Publicity",
+      "details": "Entrant consents to promotion and display of Submission and use of personal information (including name, likeness, photograph, voice, opinions, comments, hometown, and country of residence) for promotional purposes by Sponsor, Administrator, and third parties acting on their behalf in any existing or newly created media worldwide without further payment, consideration, or right of review, unless prohibited by law."
+    },
+    {
+      "section_number": 11,
+      "title": "General Conditions",
+      "items": [
+        "1. Right to cancel, suspend, and/or modify Hackathon or any part due to technical failure, fraud, or unanticipated/uncontrollable factor or event.",
+        "2. Right to disqualify any individual or Entrant for actual or apparent tampering, violation of Official Rules, inappropriate/unsportsmanlike conduct, not in best interests of Hackathon, or violation of applicable law/regulation.",
+        "3. Attempts to undermine proper conduct may violate criminal and civil law; right to require cooperation with investigation and refer to law enforcement authorities.",
+        "4. Official Rules prevail over any discrepancy or inconsistency with other Hackathon materials (submission form, website, advertising).",
+        "5. Official Rules subject to change at any time; amended rules posted on Hackathon Website and effective at specified time or time of posting.",
+        "6. Ambiguity in Official Rules prior to deadline requires a written request for clarification.",
+        "7. Failure to enforce any term is not a waiver; illegal/unenforceable provisions leave remainder valid and are replaced by a valid/enforceable provision closest to Sponsor's intention.",
+        "8. Excluding Submissions, all IP related to Hackathon (copyrighted material, trademarks, trade-names, logos, designs, promotional materials, web pages, source codes, drawings, illustrations, slogans, representations) is owned or licensed by Sponsor and/or Administrator; unauthorized copying/use prohibited."
+      ]
+    },
+    {
+      "section_number": 12,
+      "title": "Limitations of Liability",
+      "details": "Entrants release Released Parties from liability in connection with Prizes or participation, except that liability limitations regarding gross negligence, intentional acts, or death/bodily injury do not apply in jurisdictions where such limitation is not legal."
+    },
+    {
+      "section_number": 13,
+      "title": "Disputes",
+      "part_a": [
+        "1. Disputes/causes of action resolved individually (no class action lawsuits) exclusively by final and binding arbitration under American Arbitration Association (AAA) rules at the nearest AAA regional office.",
+        "2. Federal Arbitration Act governs interpretation, enforcement, and arbitration proceedings.",
+        "3. Judgment upon arbitration award may be entered in any court having jurisdiction."
+      ],
+      "part_b": "Entrant waives rights to claim punitive, incidental, or consequential damages, or other damages including attorneys’ fees, other than actual out-of-pocket expenses (costs associated with entering), and waives rights to multiply or increase damages.",
+      "part_c": "Governed by and construed in accordance with the substantive laws of the State of New York, USA without regard to New York choice of law rules. Note: some jurisdictions do not allow limitations/exclusion of liability for incidental or consequential damages."
+    },
+    {
+      "section_number": 14,
+      "title": "Additional Terms",
+      "devpost_terms_url": "https://info.devpost.com/terms",
+      "details": "Review Devpost Terms of Service for additional rules applying to participation in the Hackathon."
+    }
+  ]
+}

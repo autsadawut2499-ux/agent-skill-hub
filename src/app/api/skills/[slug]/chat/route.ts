@@ -17,7 +17,8 @@ const bodySchema = z.object({
   locale: z.enum(locales).default("th"),
 });
 
-// Live chat with a skill's agent. Needs a connection key (Authorization: Bearer ash_...); streams NDJSON RunEvents.
+// Public chat with a skill's agent. A connection key is optional (API invoke still requires one).
+// Streams NDJSON RunEvents. The creator AI key never leaves the server.
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/skills/[slug]/chat">) {
   const { slug } = await ctx.params;
   const client = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -32,10 +33,8 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/skills/
   }
   const { source, runnable } = await getRunnableSkill(slug);
   if (!runnable) return Response.json({ error: "not_found" }, { status: 404 });
-  const connection = await verifyConnection(runnable, readBearerToken(request.headers.get("authorization")));
-  if (!connection.ok) {
-    return Response.json({ error: "connection_required" }, { status: 401 });
-  }
+  const token = readBearerToken(request.headers.get("authorization"));
+  const connection = token ? await verifyConnection(runnable, token) : { ok: false, connectionId: null };
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -49,7 +48,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/skills/
       if (runnable.skillId && last && (last.type === "result" || last.type === "error")) {
         await saveRun({
           skillId: runnable.skillId,
-          connectionId: connection.connectionId,
+          connectionId: connection.ok ? connection.connectionId : null,
           source: "web",
           mode: last.mode,
           input: { chat: body.messages.at(-1)!.content },

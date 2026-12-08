@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { CodeCard } from "@/components/CodeCard";
 import { ConnectorLinks } from "@/components/ConnectorLinks";
+import { EditPinButton } from "@/components/EditPinGate";
 import { ModeBadge } from "@/components/ModeBadge";
 import { PlatformNotesView } from "@/components/PlatformNotes";
 import { SchemaFieldTable } from "@/components/SchemaFieldTable";
 import { SkillConnect } from "@/components/SkillConnect";
+import { SmeTestRunPanel } from "@/components/SmeTestRunPanel";
 import { type Dictionary, type Locale } from "@/i18n";
 import { fill } from "@/lib/i18n/format";
 import { capabilityJson } from "@/lib/skills/capability-json";
+import { isSmeTestRunSkill } from "@/lib/skills/sme-test-run";
 import type { SkillCard } from "@/lib/skills/types";
 
 type Props = {
@@ -27,6 +30,7 @@ export function SkillCardWorkspace({ skill, lang, origin, sample, t }: Props) {
   const detailsId = useId();
   const d = t.detail;
   const json = JSON.stringify(capabilityJson(skill, origin), null, 2);
+  const showSmeTestRun = isSmeTestRunSkill(skill.slug, sample);
 
   return (
     <div className="flex flex-col gap-6" data-testid={`skill-workspace-${skill.slug}`}>
@@ -44,13 +48,35 @@ export function SkillCardWorkspace({ skill, lang, origin, sample, t }: Props) {
               {skill.name}
             </h1>
           </div>
-          <ModeBadge live={skill.liveReady} t={t.card} />
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <ModeBadge live={skill.liveReady} t={t.card} />
+            <EditPinButton
+              slug={skill.slug}
+              lang={lang}
+              labels={t.editPin}
+              className="inline-flex items-center rounded-md border border-cyan-400/50 bg-cyan-400/10 px-3 py-1.5 text-sm font-medium text-cyan-100 hover:border-cyan-300 hover:bg-cyan-400/20"
+              testId={`edit-skill-${skill.slug}`}
+            >
+              {t.card.edit}
+            </EditPinButton>
+          </div>
         </div>
         <p className="text-zinc-300">{skill.description}</p>
         {skill.serviceConnectorUrls.length > 0 && (
           <ConnectorLinks urls={skill.serviceConnectorUrls} title={d.serviceConnectors} className="mt-3 flex flex-col gap-1" />
         )}
       </header>
+
+      {showSmeTestRun ? (
+        <SmeTestRunPanel
+          slug={skill.slug}
+          sample={sample}
+          lang={lang}
+          t={d.testRun}
+          code={t.code}
+          runLabels={t.run}
+        />
+      ) : null}
 
       <section className="card flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

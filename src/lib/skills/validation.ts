@@ -85,13 +85,24 @@ export const skillDraftSchema = z.object({
   sampleInput: z.record(z.string(), z.unknown()).optional(),
 });
 
+const editPinSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, "รหัส PIN ต้องเป็นตัวเลข 6 หลัก")
+  .optional()
+  .or(z.literal("").transform(() => undefined));
+
 // The creator's AI key travels only on create/update and is never part of a read model.
 export const skillWriteSchema = skillDraftSchema.extend({
   aiApiKey: z.string().trim().min(8, "คีย์สั้นเกินไป").max(512).optional().or(z.literal("").transform(() => undefined)),
+  /** Required when publishing a new card; stored as a one-way hash only. */
+  editPin: editPinSchema,
 });
 
 export const skillUpdateSchema = skillWriteSchema.partial().extend({
   clearAiApiKey: z.boolean().optional(),
+  /** Optional: set/replace the edit PIN when both create-form fields are filled. */
+  editPin: editPinSchema,
 });
 
 export type SkillDraft = z.infer<typeof skillDraftSchema>;

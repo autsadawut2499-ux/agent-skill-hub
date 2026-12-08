@@ -13,6 +13,7 @@ const form: CreatorForm = {
   description: "Summarizes meeting notes into action items.",
   inputJson: '{"text":"Ship beta Friday","maxItems":3}',
   steps: ["Read the notes", "", "List action items with owners"],
+  prompt: "",
   provider: "gemini",
   model: "gemini-3-flash-preview",
   providerBaseUrl: "",
@@ -25,7 +26,13 @@ describe("creator flow helpers", () => {
   it("infers a JSON Schema from an example", () => {
     assert.deepEqual(inferSchema({ a: "x", n: 2, f: 1.5, ok: true, list: ["y"] }), {
       type: "object",
-      properties: { a: { type: "string" }, n: { type: "integer" }, f: { type: "number" }, ok: { type: "boolean" }, list: { type: "array", items: { type: "string" } } },
+      properties: {
+        a: { type: "string", description: "Field: a" },
+        n: { type: "integer", description: "Field: n" },
+        f: { type: "number", description: "Field: f" },
+        ok: { type: "boolean", description: "Field: ok" },
+        list: { type: "array", items: { type: "string" }, description: "Field: list" },
+      },
       required: ["a", "n", "f", "ok", "list"],
     });
   });

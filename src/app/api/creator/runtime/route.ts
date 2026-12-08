@@ -4,12 +4,14 @@ import { isDbConfigured } from "@/db";
 import { allowRun } from "@/lib/runs/rate-limit";
 import { isValidConnectorUrl, normalizeConnectorUrl, normalizeProviderName } from "@/lib/retrieval/service-connectors";
 import { CREATOR_PROVIDER_IDS, isCustomProvider } from "@/lib/skills/creator";
-import { findCreator, resolveCreator } from "@/lib/skills/repository";
+import { findCreator, getSkillForOwner, resolveCreator } from "@/lib/skills/repository";
 import {
-  getCreatorRuntimeConfig,
+  ensureRuntimeConfigForSlug,
+  getCreatorRuntimeConfigOwnerView,
   normalizeWorkspaceKey,
   upsertCreatorRuntimeConfig,
 } from "@/lib/skills/runtime-config";
+import { buildOwnerConnectorRows } from "@/lib/retrieval/resolve-credentials";
 
 const connectorRowSchema = z.object({
   url: z
@@ -49,9 +51,57 @@ export async function GET(request: NextRequest) {
   const ownerId = await findCreator(request.headers.get("x-creator-key"));
   if (!ownerId) return Response.json({ error: "unknown_creator" }, { status: 401 });
 
-  const config = await getCreatorRuntimeConfig(ownerId, workspaceKey);
-  if (!config) return Response.json({ error: "not_found" }, { status: 404 });
-  return Response.json({ ok: true, config }, { headers: { "Cache-Control": "no-store" } });
+  const published =
+    workspaceKey !== "_draft" ? await getSkillForOwner(workspaceKey, ownerId) : null;
+  const publishedUrls = published?.serviceConnectorUrls ?? [];
+  // Edit uses the skill slug as workspaceKey; publish historically left secrets on `_draft`.
+  const config =
+    workspaceKey === "_draft"
+      ? await getCreatorRuntimeConfigOwnerView(ownerId, workspaceKey, { publishedUrls })
+      : await ensureRuntimeConfigForSlug(ownerId, workspaceKey, { publishedUrls });
+  if (!config) {
+    // No saved Confirm yet — still return env/published connector rows so edit UI is not empty.
+    const serviceConnectors = buildOwnerConnectorRows({ publishedUrls }).map(({ url, providerName, apiKey }) => ({
+      url,
+      providerName,
+      apiKey,
+    }));
+    return Response.json(
+      {
+        ok: true,
+        config: {
+          workspaceKey,
+          provider: published?.provider ?? "",
+          providerBaseUrl: published?.providerBaseUrl ?? null,
+          model: published?.model ?? "",
+          hasAiKey: Boolean(published?.aiApiKey),
+          aiKeyHint: published?.aiKeyHint ?? "",
+          aiApiKey: published?.aiApiKey ?? "",
+          skillName: published?.name ?? "",
+          organization: "",
+          prompt: published?.prompt ?? "",
+          workflowSteps: published?.workflowSteps ?? [],
+          inputSchema: published?.inputSchema ?? {},
+          sampleInput: published?.sampleInput ?? {},
+          serviceConnectors,
+          serviceConnectorSecrets: serviceConnectors,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  // Owner-authenticated: return plaintext AI / connector keys so the create/edit UI can show and reuse them.
+  return Response.json(
+    {
+      ok: true,
+      config: {
+        ...config,
+        serviceConnectors: config.serviceConnectorSecrets,
+      },
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -79,9 +129,10 @@ export async function POST(request: NextRequest) {
 
   try {
     const creator = await resolveCreator(request.headers.get("x-creator-key"));
-    const config = await upsertCreatorRuntimeConfig({
+    const workspaceKey = normalizeWorkspaceKey(body.workspaceKey);
+    await upsertCreatorRuntimeConfig({
       ownerId: creator.userId,
-      workspaceKey: normalizeWorkspaceKey(body.workspaceKey),
+      workspaceKey,
       provider: body.provider,
       providerBaseUrl: body.providerBaseUrl,
       model: body.model,
@@ -94,8 +145,16 @@ export async function POST(request: NextRequest) {
       sampleInput: body.sampleInput,
       serviceConnectors: connectors,
     });
+    const config = await getCreatorRuntimeConfigOwnerView(creator.userId, workspaceKey);
     return Response.json(
-      { ok: true, saved: true, config, creatorKey: creator.newKey ?? undefined },
+      {
+        ok: true,
+        saved: true,
+        config: config
+          ? { ...config, serviceConnectors: config.serviceConnectorSecrets }
+          : undefined,
+        creatorKey: creator.newKey ?? undefined,
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

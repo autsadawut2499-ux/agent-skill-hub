@@ -4,12 +4,26 @@ import { isDbConfigured } from "@/db";
 import { reviewSkill } from "@/lib/review";
 import { allowRun } from "@/lib/runs/rate-limit";
 import { CREATOR_PROVIDERS } from "@/lib/skills/creator";
+import { buildOwnerConnectorRows } from "@/lib/retrieval/resolve-credentials";
 import { findCreator, getOwnedSkillDetail, updateSkill } from "@/lib/skills/repository";
+import { decryptStoredConnectors, ensureRuntimeConfigForSlug, getCreatorRuntimeConfigSecret } from "@/lib/skills/runtime-config";
 
 const providerIds = new Set<string>(CREATOR_PROVIDERS.map((p) => p.id));
 const orgSchema = z.object({ organization: z.string().trim().min(2).max(160) });
 
-function ownerPayload(detail: NonNullable<Awaited<ReturnType<typeof getOwnedSkillDetail>>>) {
+async function ownerPayload(detail: NonNullable<Awaited<ReturnType<typeof getOwnedSkillDetail>>>, ownerId: string) {
+  const publishedUrls = detail.skill.serviceConnectorUrls ?? [];
+  // Promote `_draft` secrets onto this slug when the publish path never copied them.
+  const ensured = await ensureRuntimeConfigForSlug(ownerId, detail.skill.slug, { publishedUrls });
+  const runtime = await getCreatorRuntimeConfigSecret(ownerId, detail.skill.slug);
+  const databaseRows = runtime
+    ? decryptStoredConnectors(ownerId, detail.skill.slug, runtime.storedConnectors)
+    : ensured?.serviceConnectorSecrets ?? [];
+  const serviceConnectors = buildOwnerConnectorRows({
+    databaseRows,
+    publishedUrls,
+  }).map(({ url, providerName, apiKey }) => ({ url, providerName, apiKey }));
+
   return {
     source: "database" as const,
     organization: detail.organization,
@@ -19,13 +33,20 @@ function ownerPayload(detail: NonNullable<Awaited<ReturnType<typeof getOwnedSkil
       description: detail.skill.description,
       status: detail.skill.status,
       provider: detail.skill.provider,
+      providerBaseUrl: detail.skill.providerBaseUrl,
       model: detail.skill.model,
+      prompt: detail.skill.prompt,
       endpointPath: detail.skill.endpointPath,
       workflowSteps: detail.skill.workflowSteps,
-      serviceConnectorUrls: detail.skill.serviceConnectorUrls ?? [],
+      inputSchema: detail.skill.inputSchema,
+      outputSchema: detail.skill.outputSchema,
+      serviceConnectorUrls: publishedUrls,
+      serviceConnectors,
       sampleInput: detail.skill.sampleInput,
-      hasAiKey: detail.skill.hasAiKey,
-      aiKeyHint: detail.skill.aiKeyHint,
+      hasAiKey: detail.skill.hasAiKey || Boolean(ensured?.aiApiKey || runtime?.aiApiKey),
+      aiKeyHint: detail.skill.aiKeyHint || ensured?.aiKeyHint || null,
+      aiApiKey: detail.skill.aiApiKey || runtime?.aiApiKey || ensured?.aiApiKey || null,
+      hasEditPin: Boolean(detail.skill.hasEditPin),
       publishedAt: detail.skill.publishedAt,
     },
     connections: detail.connections.map((c) => ({
@@ -49,7 +70,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/creator/
     if (!userId) return Response.json({ error: "unknown_creator" }, { status: 401, headers });
     const detail = await getOwnedSkillDetail(slug, userId);
     if (!detail) return Response.json({ error: "not_found" }, { status: 404, headers });
-    return Response.json(ownerPayload(detail), { headers });
+    return Response.json(await ownerPayload(detail, userId), { headers });
   } catch (error) {
     console.error("Could not load owned skill", error);
     return Response.json({ error: "unavailable" }, { status: 503, headers });
@@ -87,10 +108,11 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/creato
 
     const aiApiKey = typeof body.aiApiKey === "string" && body.aiApiKey.trim() ? body.aiApiKey.trim() : undefined;
     const clearAiApiKey = body.clearAiApiKey === true;
+    const editPin = typeof body.editPin === "string" && /^\d{6}$/.test(body.editPin.trim()) ? body.editPin.trim() : undefined;
     const updated = await updateSkill(
       slug,
       userId,
-      { ...review.draft, slug, aiApiKey, clearAiApiKey },
+      { ...review.draft, slug, aiApiKey, clearAiApiKey, editPin },
       review.platformNotes,
     );
     if (!updated) return Response.json({ ok: false, error: "not_found" }, { status: 404, headers });

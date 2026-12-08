@@ -64,8 +64,8 @@ export function SiteHeaderTools({ lang, t }: Props) {
   useEffect(() => {
     if (!searchOpen) return;
     let cancelled = false;
-    setLoading(true);
     const handle = window.setTimeout(() => {
+      setLoading(true);
       fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : { results: [] }))
         .then((body: { results?: SearchHit[] }) => {

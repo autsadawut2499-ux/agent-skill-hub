@@ -11,6 +11,21 @@ export async function readRunEvents(response: Response, onEvent: (event: RunEven
     buffer += value;
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
-    for (const line of lines) if (line.trim()) onEvent(JSON.parse(line) as RunEvent);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        onEvent(JSON.parse(trimmed) as RunEvent);
+      } catch {
+        // Ignore a torn/partial NDJSON line; keep reading the stream.
+      }
+    }
+  }
+  if (buffer.trim()) {
+    try {
+      onEvent(JSON.parse(buffer.trim()) as RunEvent);
+    } catch {
+      /* incomplete trailing chunk */
+    }
   }
 }

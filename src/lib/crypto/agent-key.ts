@@ -33,5 +33,8 @@ export function parseCreatorKey(key: string | null | undefined): string | null {
 
 export function readBearerToken(header: string | null): string | null {
   const match = header?.match(/^Bearer\s+(\S+)$/i);
-  return match?.[1]?.startsWith(PREFIX) ? match[1] : null;
+  const token = match?.[1];
+  // Skill/connection keys are ash_… — never accept creator keys (ashc_…) as invoke credentials.
+  if (!token?.startsWith(PREFIX) || token.startsWith("ashc_")) return null;
+  return token;
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ConnectorLinks } from "@/components/ConnectorLinks";
+import { EditPinButton } from "@/components/EditPinGate";
 import { getDictionary, localePath, type Dictionary, type Locale } from "@/i18n";
 import { readCreatorKey } from "@/lib/skills/creator-key-client";
 
@@ -24,8 +25,10 @@ type Detail = {
     model: string;
     endpointPath: string;
     serviceConnectorUrls?: string[];
+    serviceConnectors?: { url: string; providerName: string; apiKey: string }[];
     hasAiKey: boolean;
     aiKeyHint: string | null;
+    aiApiKey?: string | null;
     publishedAt: string | Date | null;
   };
   connections: Connection[];
@@ -49,14 +52,18 @@ export function ManageSkill({ slug, lang, t }: { slug: string; lang: Locale; t: 
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
-    const key = readCreatorKey();
-    if (!key) {
-      setState({ status: "need_key" });
-      return;
-    }
     let cancelled = false;
-    fetch(`/api/creator/skills/${encodeURIComponent(slug)}`, { headers: { "X-Creator-Key": key }, cache: "no-store" })
-      .then(async (res) => {
+    void (async () => {
+      const key = readCreatorKey();
+      if (!key) {
+        if (!cancelled) setState({ status: "need_key" });
+        return;
+      }
+      try {
+        const res = await fetch(`/api/creator/skills/${encodeURIComponent(slug)}`, {
+          headers: { "X-Creator-Key": key },
+          cache: "no-store",
+        });
         if (cancelled) return;
         if (res.status === 401) return setState({ status: "need_key" });
         if (res.status === 404) return setState({ status: "error", kind: "not_found" });
@@ -64,10 +71,10 @@ export function ManageSkill({ slug, lang, t }: { slug: string; lang: Locale; t: 
         if (!res.ok) return setState({ status: "error", kind: "other" });
         const body = (await res.json()) as Detail;
         setState({ status: "ready", detail: body });
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setState({ status: "error", kind: "unavailable" });
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -81,7 +88,11 @@ export function ManageSkill({ slug, lang, t }: { slug: string; lang: Locale; t: 
   }
 
   const { skill, connections, runs } = state.detail;
-  const aiKeyLabel = skill.hasAiKey ? t.aiKeyPresent.replace("{hint}", skill.aiKeyHint ?? t.keyHintUnknown) : t.aiKeyMissing;
+  const aiKeyLabel = skill.aiApiKey
+    ? skill.aiApiKey
+    : skill.hasAiKey
+      ? t.aiKeyPresent.replace("{hint}", skill.aiKeyHint ?? t.keyHintUnknown)
+      : t.aiKeyMissing;
 
   return (
     <div className="flex flex-col gap-6" data-testid="manage-skill">
@@ -95,6 +106,15 @@ export function ManageSkill({ slug, lang, t }: { slug: string; lang: Locale; t: 
           empty={getDictionary(lang).detail.noConnectors}
           className="mt-2 flex flex-col gap-1"
         />
+        {skill.serviceConnectors && skill.serviceConnectors.length > 0 && (
+          <ul className="mt-2 list-disc space-y-1 pl-5 font-mono text-xs text-cyan-100">
+            {skill.serviceConnectors.map((c) => (
+              <li key={`${c.providerName}-${c.url}`} className="break-all">
+                {c.providerName} · {c.url} · {c.apiKey || "(no key)"}
+              </li>
+            ))}
+          </ul>
+        )}
         <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]">
           <dt className="text-zinc-500">{t.status}</dt>
           <dd className="font-mono">{skill.status}</dd>
@@ -103,7 +123,7 @@ export function ManageSkill({ slug, lang, t }: { slug: string; lang: Locale; t: 
           <dt className="text-zinc-500">{t.model}</dt>
           <dd className="font-mono">{skill.model}</dd>
           <dt className="text-zinc-500">{t.aiKey}</dt>
-          <dd>{aiKeyLabel}</dd>
+          <dd className="break-all font-mono text-xs text-cyan-100">{aiKeyLabel}</dd>
           <dt className="text-zinc-500">{t.published}</dt>
           <dd>{formatWhen(skill.publishedAt, lang, t.dateUnavailable)}</dd>
           <dt className="text-zinc-500">{t.endpoint}</dt>
@@ -113,11 +133,17 @@ export function ManageSkill({ slug, lang, t }: { slug: string; lang: Locale; t: 
           <dt className="text-zinc-500">{t.runs}</dt>
           <dd>{runs}</dd>
         </dl>
-        <div className="mt-2 flex flex-wrap gap-3 text-sm">
-          <Link href={localePath(lang, `/create?edit=${encodeURIComponent(skill.slug)}`)} className="link-accent">
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          <EditPinButton
+            slug={skill.slug}
+            lang={lang}
+            labels={getDictionary(lang).editPin}
+            className="inline-flex items-center rounded-md border border-cyan-400/50 bg-cyan-400/10 px-3 py-1.5 font-medium text-cyan-100 hover:border-cyan-300 hover:bg-cyan-400/20"
+            testId={`edit-manage-${skill.slug}`}
+          >
             {t.editCard}
-          </Link>
-          <Link href={localePath(lang, `/skills/${skill.slug}`)} className="link-accent">
+          </EditPinButton>
+          <Link href={localePath(lang, `/skills/${skill.slug}`)} className="link-accent px-2 py-1.5">
             {t.openCard}
           </Link>
         </div>

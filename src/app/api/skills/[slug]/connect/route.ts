@@ -8,7 +8,11 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("verify"), key: z.string().trim().min(8).max(200) }),
 ]);
 
-// Request a customer connection key (returned once, stored hashed) or verify a key the customer pasted.
+/**
+ * Per-card external connection API (scoped by skill slug → skillId).
+ * - request: issue ash_ connection key (plaintext once; hash stored). Not creator/LLM secrets.
+ * - verify: check a key against this card only (401 if wrong key, 404 if card missing).
+ */
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/skills/[slug]/connect">) {
   const { slug } = await ctx.params;
   const client = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
